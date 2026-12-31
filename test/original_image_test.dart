@@ -18,6 +18,23 @@ void main() {
     expect(hotlineOriginalImageBridge, contains('chrome.webview.postMessage'));
   });
 
+  test('image navigations are distinguished from the issue page', () {
+    const issue = 'file:///tmp/issue.html';
+    expect(isOriginalImageNavigation(issue, issueUrl: issue), isFalse);
+    expect(
+      isOriginalImageNavigation('data:image/jpeg;base64,abc', issueUrl: issue),
+      isTrue,
+    );
+    expect(
+      isOriginalImageNavigation('file:///tmp/photo.jpg', issueUrl: issue),
+      isTrue,
+    );
+    expect(
+      isOriginalImageNavigation('https://example.test/photo.png', issueUrl: issue),
+      isTrue,
+    );
+  });
+
   test('bridge messages yield the image source', () {
     expect(
       originalImageSourceFromMessage('{"src":"data:image/png;base64,abc"}'),
@@ -58,8 +75,55 @@ void main() {
     );
 
     expect(find.text('Original image'), findsOneWidget);
-    expect(find.byTooltip('Close'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
     expect(find.byTooltip('Save'), findsOneWidget);
     expect(find.byType(InteractiveViewer), findsOneWidget);
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.fit, BoxFit.contain);
+  });
+
+  testWidgets('back from the original viewer returns to the previous page', (
+    tester,
+  ) async {
+    final bytes = Uint8List.fromList(base64Decode(_pngBase64));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            return Scaffold(
+              body: TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ImageViewerPage(
+                        bytes: bytes,
+                        title: 'Original image',
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Magazine'),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Magazine'));
+    await tester.pumpAndSettle();
+    expect(find.text('Original image'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Magazine'), findsOneWidget);
+    expect(find.text('Original image'), findsNothing);
+
+    await tester.tap(find.text('Magazine'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Magazine'), findsOneWidget);
+    expect(find.text('Original image'), findsNothing);
   });
 }
