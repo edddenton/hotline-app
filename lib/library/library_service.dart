@@ -96,6 +96,15 @@ class LibraryService {
     return LibrarySnapshot(issues: issues, covers: covers, cachedHandles: cached);
   }
 
+  Future<bool> isIssueCached(MagazineIssue issue) async {
+    final store = await cacheStore();
+    final existing = await store.lookupIssue(
+      issue.issue.handle,
+      issue.issue.size,
+    );
+    return existing != null;
+  }
+
   Future<File> openIssue(
     MagazineIssue issue, {
     void Function(MegaDownloadProgress progress)? onProgress,
@@ -103,7 +112,6 @@ class LibraryService {
     final store = await cacheStore();
     final existing = await store.lookupIssue(issue.issue.handle, issue.issue.size);
     if (existing != null) {
-      onProgress?.call(MegaDownloadProgress(issue.issue.size, issue.issue.size));
       return existing;
     }
     final node = client.nodeByHandle(issue.issue.handle);

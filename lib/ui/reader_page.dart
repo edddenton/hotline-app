@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart';
+
+import '../reader/original_image.dart';
+import 'image_viewer_page.dart';
 
 class ReaderPage extends StatefulWidget {
   const ReaderPage({
@@ -22,8 +26,10 @@ class ReaderPage extends StatefulWidget {
 class _ReaderPageState extends State<ReaderPage> {
   WebViewController? _androidController;
   WebviewController? _windowsController;
+  StreamSubscription<dynamic>? _windowsMessages;
   String? _error;
   bool _ready = false;
+  bool _openingOriginal = false;
 
   @override
   void initState() {
@@ -38,8 +44,13 @@ class _ReaderPageState extends State<ReaderPage> {
         await controller.initialize();
         await controller.setPopupWindowPolicy(WebviewPopupWindowPolicy.deny);
         await controller.setZoomControlEnabled(true);
+        await controller.addScriptToExecuteOnDocumentCreated(
+          hotlineOriginalImageBridge,
+        );
+        _windowsMessages = controller.webMessage.listen(_onBridgeMessage);
         await controller.loadUrl(Uri.file(widget.file.path).toString());
         if (!mounted) {
+          await _windowsMessages?.cancel();
           await controller.dispose();
           return;
         }
@@ -54,6 +65,24 @@ class _ReaderPageState extends State<ReaderPage> {
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(const Color(0xFF111111))
         ..enableZoom(true);
+      await controller.addJavaScriptChannel(
+        'HotlineOriginal',
+        onMessageReceived: (message) => _onBridgeMessage(message.message),
+      );
+      await controller.setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (_) {
+            controller.runJavaScript(hotlineOriginalImageBridge);
+          },
+          onNavigationRequest: (request) {
+            if (_isOriginalImageNavigation(request.url)) {
+              _onBridgeMessage(request.url);
+              return NavigationDecision.prevent;
+            }
+            return NavigationDecision.navigate;
+          },
+        ),
+      );
       if (controller.platform is AndroidWebViewController) {
         final android = controller.platform as AndroidWebViewController;
         await android.setMediaPlaybackRequiresUserGesture(false);
@@ -77,8 +106,51 @@ class _ReaderPageState extends State<ReaderPage> {
     }
   }
 
+  bool _isOriginalImageNavigation(String url) {
+    return url.startsWith('data:image') || url.startsWith('blob:');
+  }
+
+  void _onBridgeMessage(Object? message) {
+    final src = originalImageSourceFromMessage(message);
+    if (src == null) {
+      return;
+    }
+    unawaited(_openOriginal(src));
+  }
+
+  Future<void> _openOriginal(String src) async {
+    if (_openingOriginal) {
+      return;
+    }
+    _openingOriginal = true;
+    try {
+      final bytes = await loadOriginalImage(src, issueFile: widget.file);
+      if (!mounted) {
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ImageViewerPage(
+            bytes: bytes,
+            title: 'Original image',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the original image.')),
+      );
+    } finally {
+      _openingOriginal = false;
+    }
+  }
+
   @override
   void dispose() {
+    _windowsMessages?.cancel();
     _windowsController?.dispose();
     super.dispose();
   }
@@ -92,15 +164,17 @@ class _ReaderPageState extends State<ReaderPage> {
         backgroundColor: Colors.black,
       ),
       body: _error != null
-          ? Center(child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(_error!, textAlign: TextAlign.center),
-            ))
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(_error!, textAlign: TextAlign.center),
+              ),
+            )
           : !_ready
-              ? const Center(child: CircularProgressIndicator())
-              : Platform.isWindows
-                  ? Webview(_windowsController!)
-                  : WebViewWidget(controller: _androidController!),
+          ? const Center(child: CircularProgressIndicator())
+          : Platform.isWindows
+          ? Webview(_windowsController!)
+          : WebViewWidget(controller: _androidController!),
     );
   }
 }
