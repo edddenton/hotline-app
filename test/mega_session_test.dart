@@ -176,6 +176,9 @@ void main() {
               'u': userHandle,
             };
           }
+          if (command['a'] == 'ug') {
+            return {'u': userHandle};
+          }
           if (command['a'] == 'f') {
             return {
               'f': [
@@ -189,7 +192,12 @@ void main() {
 
       await client.login(email: email, password: password);
 
-      expect(commands.map((command) => command['a']), ['us0', 'us', 'f']);
+      expect(commands.map((command) => command['a']), [
+        'us0',
+        'us',
+        'ug',
+        'f',
+      ]);
       expect(commands.last, buildFetchNodesRequest());
       expect(client.isLoggedIn, isTrue);
     },

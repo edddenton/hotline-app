@@ -13,6 +13,7 @@ This repository is public. Do not commit MEGA emails, passwords, session tokens,
 5. Sign-in errors name the failing MEGA step, such as prelogin or login, and do not include the email or password.
 6. Show the app version and build on the login screen and the issue library.
 7. Sign out, which clears the saved session and the local cache.
+8. Copy a privacy-safe MEGA diagnostics trace from an error screen, or by long-pressing the version label. The trace records command names, request keys, response shapes, lengths, and error codes. It does not include the email, password, keys, or session id.
 
 ## MEGA approach
 
@@ -54,8 +55,8 @@ Unit tests cover cover/issue matching, cache lookup and recovery, and MEGA crypt
 GitHub Actions builds only when a tag matching `v*` is pushed:
 
 ```bash
-git tag v0.1.2
-git push origin v0.1.2
+git tag v0.1.3
+git push origin v0.1.3
 ```
 
 The workflow runs analyze/tests, builds the Android APK on Ubuntu and a Windows zip on `windows-latest`, then attaches both files to the GitHub Release for that tag.

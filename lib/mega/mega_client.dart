@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'mega_crypto.dart';
+import 'mega_diagnostics.dart';
 import 'mega_models.dart';
 import 'session_store.dart';
 
@@ -59,6 +60,7 @@ class MegaClient {
   final HttpClient _http;
   final MegaApiCall? _apiCall;
   final String userAgent;
+  final MegaDiagnostics diagnostics = MegaDiagnostics();
 
   int _sequence = DateTime.now().millisecondsSinceEpoch & 0xffffffff;
   String? _sid;
@@ -67,25 +69,39 @@ class MegaClient {
 
   bool get isLoggedIn => _sid != null && _masterKey != null;
 
+  String get diagnosticsText => diagnostics.dump();
+
+  Future<bool> hasSavedSession() async {
+    return await _sessionStore.read() != null;
+  }
+
+  Future<void> discardSession() => _discardSession();
+
+  /// Restores a saved session. Any failure discards it so launch can return to login.
   Future<bool> resumeSession() async {
     final saved = await _sessionStore.read();
-    if (saved == null) {
+    if (saved == null || !saved.isCurrent) {
+      if (saved != null) {
+        await _sessionStore.clear();
+      }
       return false;
     }
-    _sid = saved.sid;
-    _masterKey = megaBase64Decode(saved.masterKey);
     try {
+      _sid = saved.sid;
+      _masterKey = megaBase64Decode(saved.masterKey);
       await refreshNodes();
       return true;
-    } on MegaException catch (error) {
-      if (error.code == -15) {
-        await _sessionStore.clear();
-        _sid = null;
-        _masterKey = null;
-        return false;
-      }
-      rethrow;
+    } catch (_) {
+      await _discardSession();
+      return false;
     }
+  }
+
+  Future<void> _discardSession() async {
+    _sid = null;
+    _masterKey = null;
+    _nodes = const [];
+    await _sessionStore.clear();
   }
 
   Future<void> login({
@@ -160,14 +176,17 @@ class MegaClient {
       );
     }
 
+    diagnostics.add(
+      'login response ${summarizeMegaPayload(loginResponse)}',
+    );
     final masterKey = aesEcbDecrypt(
       passwordAes,
       megaBase64Decode(loginResponse['k'] as String),
     );
     _masterKey = masterKey;
-
     if (loginResponse['tsid'] is String) {
       _sid = loginResponse['tsid'] as String;
+      diagnostics.add('session source=tsid sidLen=${_sid!.length}');
     } else if (loginResponse['csid'] is String &&
         loginResponse['privk'] is String) {
       final encryptedPrivk = megaBase64Decode(loginResponse['privk'] as String);
@@ -188,10 +207,16 @@ class MegaClient {
         rsa,
       );
       final userHandle = loginResponse['u'];
-      if (userHandle is String &&
+      final handleMatches =
+          userHandle is String &&
           userHandle.length == 11 &&
-          utf8.decode(sidBytes.sublist(16, 27), allowMalformed: true) !=
-              userHandle) {
+          sidBytes.length >= 27 &&
+          utf8.decode(sidBytes.sublist(16, 27), allowMalformed: true) ==
+              userHandle;
+      diagnostics.add(
+        'session source=csid sidBytes=${sidBytes.length} handleCheck=${handleMatches ? 'passed' : 'failed'}',
+      );
+      if (!handleMatches) {
         throw MegaException(
           'Could not decrypt the MEGA session.',
           step: 'login',
@@ -199,9 +224,13 @@ class MegaClient {
       }
       _sid = megaBase64Encode(sidBytes);
     } else {
+      diagnostics.add(
+        'session source=missing loginKeys=${sortedKeys(loginResponse).join(',')}',
+      );
       throw MegaException('MEGA did not return a session.', step: 'login');
     }
 
+    diagnostics.add('session ready sidLen=${_sid!.length}');
     await refreshNodes();
     await _sessionStore.write(
       MegaSession(sid: _sid!, masterKey: megaBase64Encode(masterKey)),
@@ -224,6 +253,9 @@ class MegaClient {
 
   Future<void> refreshNodes() async {
     _ensureLoggedIn();
+    // Official clients load user data before fetch-nodes. A successful ug call
+    // also shows whether MEGA accepted the session id.
+    await _api({'a': 'ug'}, step: 'user data');
     final response = await _api(buildFetchNodesRequest(), step: 'fetch nodes');
     if (response is! Map || response['f'] is! List) {
       throw MegaException(
@@ -490,6 +522,9 @@ class MegaClient {
   }) async {
     if (_apiCall != null) {
       final result = await _apiCall(command);
+      diagnostics.add(
+        '$step mock request=${command['a']} keys=${sortedKeys(command).join(',')} result=${summarizeMegaPayload(result)} sidLen=${_sid?.length ?? 0}',
+      );
       if (result is int && result < 0) {
         throw _errorForCode(result, step);
       }
@@ -506,7 +541,7 @@ class MegaClient {
     required String step,
     String? hashcash,
   }) async {
-    final query = <String, String>{'id': '$id'};
+    final query = <String, String>{'id': '$id', 'v': '3'};
     if (_sid != null) {
       query['sid'] = _sid!;
     }
@@ -517,10 +552,15 @@ class MegaClient {
     if (hashcash != null) {
       request.headers.set('X-Hashcash', hashcash);
     }
-    request.add(utf8.encode(jsonEncode([command])));
+    final bodyBytes = utf8.encode(jsonEncode([command]));
+    request.contentLength = bodyBytes.length;
+    request.add(bodyBytes);
     final response = await request.close();
     final challenge = response.headers.value('x-hashcash');
     final body = await utf8.decodeStream(response);
+    diagnostics.add(
+      '$step request=${command['a']} keys=${sortedKeys(command).join(',')} query=${sortedKeys(query).join(',')} sidLen=${_sid?.length ?? 0} bodyBytes=${bodyBytes.length} http=${response.statusCode} hashcash=${challenge != null && challenge.isNotEmpty} responseBytes=${body.length}',
+    );
 
     if (challenge != null && challenge.isNotEmpty) {
       if (retries >= 3) {
@@ -568,7 +608,14 @@ class MegaClient {
     int retries,
     String step,
   ) async {
-    final decoded = jsonDecode(body);
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(body);
+    } catch (_) {
+      diagnostics.add('$step response decode=failed bytes=${body.length}');
+      rethrow;
+    }
+    diagnostics.add('$step response ${summarizeMegaResponse(decoded)}');
     dynamic payload = decoded;
     if (decoded is List && decoded.isNotEmpty) {
       payload = decoded.first;

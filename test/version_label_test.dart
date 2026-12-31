@@ -16,7 +16,7 @@ void main() {
       ),
       isTrue,
     );
-    expect(HotlineVersion.label, 'v0.1.2 (build 3)');
+    expect(HotlineVersion.label, 'v0.1.3 (build 4)');
   });
 
   testWidgets('login screen shows the app version and build', (tester) async {
@@ -29,6 +29,27 @@ void main() {
       ),
     );
 
-    expect(find.text('v0.1.2 (build 3)'), findsOneWidget);
+    expect(find.text('v0.1.3 (build 4)'), findsOneWidget);
+  });
+
+  testWidgets('login screen can show a restore note and the version', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginPage(
+          client: MegaClient(sessionStore: MemorySessionStore()),
+          bootError: 'Saved sign-in could not be restored. Sign in again.',
+          onSignedIn: () {},
+        ),
+      ),
+    );
+
+    expect(
+      find.text('Saved sign-in could not be restored. Sign in again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('v0.1.3 (build 4)'), findsOneWidget);
   });
 }
