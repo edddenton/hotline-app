@@ -29,6 +29,9 @@ void main() {
     final client = MegaClient(
       sessionStore: store,
       apiCall: (command) async {
+        if (command['a'] == 'ug') {
+          return {'u': 'abcdefghijk'};
+        }
         if (command['a'] == 'f') {
           return -2;
         }
@@ -52,7 +55,12 @@ void main() {
     );
     final client = MegaClient(
       sessionStore: store,
-      apiCall: (command) async => -15,
+      apiCall: (command) async {
+        if (command['a'] == 'ug') {
+          return -15;
+        }
+        fail('unexpected command ${command['a']}');
+      },
     );
 
     expect(await client.resumeSession(), isFalse);

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../app_version.dart';
 import '../mega/mega_client.dart';
 import '../mega/mega_models.dart';
+import 'diagnostics.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({
@@ -138,6 +138,7 @@ class _LoginPageState extends State<LoginPage> {
                           _error!,
                           style: const TextStyle(color: Colors.redAccent),
                         ),
+                        CopyDiagnosticsButton(client: widget.client),
                       ],
                       const SizedBox(height: 20),
                       FilledButton(
@@ -158,12 +159,9 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.only(bottom: 16),
-            child: Text(
-              HotlineVersion.label,
-              style: TextStyle(color: Colors.white38, fontSize: 12),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: VersionLabel(client: widget.client),
           ),
         ],
       ),

@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../app_version.dart';
 import '../library/issue_matcher.dart';
 import '../library/library_service.dart';
 import '../mega/mega_models.dart';
+import 'diagnostics.dart';
 import 'reader_page.dart';
 
 class LibraryPage extends StatefulWidget {
@@ -129,14 +129,10 @@ class _LibraryPageState extends State<LibraryPage> {
           ),
         ],
       ),
-      bottomNavigationBar: const SafeArea(
+      bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: EdgeInsets.only(bottom: 8, top: 4),
-          child: Text(
-            HotlineVersion.label,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white38, fontSize: 12),
-          ),
+          padding: const EdgeInsets.only(bottom: 8, top: 4),
+          child: VersionLabel(client: widget.library.client),
         ),
       ),
       body: Stack(
@@ -191,6 +187,9 @@ class _LibraryPageState extends State<LibraryPage> {
               },
               child: const Text('Back to login'),
             ),
+          ),
+          Center(
+            child: CopyDiagnosticsButton(client: widget.library.client),
           ),
         ],
       );

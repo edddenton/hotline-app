@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart';
 
-import 'app_version.dart';
 import 'library/library_service.dart';
 import 'mega/mega_client.dart';
+import 'ui/diagnostics.dart';
 import 'ui/library_page.dart';
 import 'ui/login_page.dart';
 
@@ -89,16 +89,15 @@ class _HotlineAppState extends State<HotlineApp> {
         useMaterial3: true,
       ),
       home: _booting
-          ? const Scaffold(
+          ? Scaffold(
               body: Column(
                 children: [
-                  Expanded(child: Center(child: CircularProgressIndicator())),
+                  const Expanded(
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
                   Padding(
-                    padding: EdgeInsets.only(bottom: 16),
-                    child: Text(
-                      HotlineVersion.label,
-                      style: TextStyle(color: Colors.white38, fontSize: 12),
-                    ),
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: VersionLabel(client: _client),
                   ),
                 ],
               ),
