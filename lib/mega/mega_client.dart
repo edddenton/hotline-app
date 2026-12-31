@@ -7,19 +7,52 @@ import 'mega_crypto.dart';
 import 'mega_models.dart';
 import 'session_store.dart';
 
+typedef MegaApiCall = Future<dynamic> Function(Map<String, dynamic> command);
+
+/// Builds the MEGA prelogin command. The password is never part of this request.
+Map<String, dynamic> buildPreloginRequest(String email) {
+  return {'a': 'us0', 'user': email.trim().toLowerCase()};
+}
+
+/// Builds the MEGA login command.
+///
+/// Official clients send a random 16-byte `sek` with `us`. Version 2 accounts
+/// reject a login that omits it with EARGS (-2).
+Map<String, dynamic> buildLoginRequest({
+  required String email,
+  required String userHash,
+  required String sessionKey,
+  String? twoFactorCode,
+}) {
+  final request = <String, dynamic>{
+    'a': 'us',
+    'user': email.trim().toLowerCase(),
+    'uh': userHash,
+    'sek': sessionKey,
+  };
+  if (twoFactorCode != null && twoFactorCode.trim().isNotEmpty) {
+    request['mfa'] = twoFactorCode.trim();
+  }
+  return request;
+}
+
 class MegaClient {
   MegaClient({
     SessionStore? sessionStore,
     HttpClient? httpClient,
+    MegaApiCall? apiCall,
     this.userAgent = 'Hotline/0.1',
   })  : _sessionStore = sessionStore ?? SecureSessionStore(),
-        _http = httpClient ?? HttpClient();
+        _http = httpClient ?? HttpClient(),
+        // ignore: prefer_initializing_formals
+        _apiCall = apiCall;
 
   static const _apiRoot = 'https://g.api.mega.co.nz/cs';
   static const issuesPath = '/Hotline/issues/2027';
 
   final SessionStore _sessionStore;
   final HttpClient _http;
+  final MegaApiCall? _apiCall;
   final String userAgent;
 
   int _sequence = DateTime.now().millisecondsSinceEpoch & 0xffffffff;
@@ -60,40 +93,43 @@ class MegaClient {
       throw MegaException('Enter your MEGA email and password.');
     }
 
-    final prelogin = await _api({'a': 'us0', 'user': normalizedEmail});
+    final prelogin = await _api(buildPreloginRequest(normalizedEmail), step: 'prelogin');
     if (prelogin is! Map) {
-      throw MegaException('Unexpected MEGA login response.');
+      throw MegaException('MEGA prelogin returned an unexpected response.', step: 'prelogin');
     }
 
     late final Uint8List passwordAes;
     late final String userHash;
     final version = prelogin['v'];
-    if (version == 2) {
-      final salt = megaBase64Decode(prelogin['s'] as String);
+    final versionNumber = version is num ? version.toInt() : int.tryParse('$version');
+    if (versionNumber == 2) {
+      final saltValue = prelogin['s'];
+      if (saltValue is! String || saltValue.isEmpty) {
+        throw MegaException('MEGA prelogin did not return an account salt.', step: 'prelogin');
+      }
+      final salt = megaBase64Decode(saltValue);
       final derived = prepareKeyV2(Uint8List.fromList(utf8.encode(password)), salt);
       passwordAes = Uint8List.fromList(derived.sublist(0, 16));
       userHash = megaBase64Encode(derived.sublist(16));
-    } else if (version == 1) {
+    } else if (versionNumber == 1) {
       passwordAes = prepareKeyV1(Uint8List.fromList(utf8.encode(password)));
       userHash = megaBase64Encode(
         stringHash(Uint8List.fromList(utf8.encode(normalizedEmail)), passwordAes),
       );
     } else {
-      throw MegaException('This MEGA account version is not supported.');
+      throw MegaException('This MEGA account version is not supported.', step: 'prelogin');
     }
 
-    final request = <String, dynamic>{
-      'a': 'us',
-      'user': normalizedEmail,
-      'uh': userHash,
-    };
-    if (twoFactorCode != null && twoFactorCode.trim().isNotEmpty) {
-      request['mfa'] = twoFactorCode.trim();
-    }
+    final request = buildLoginRequest(
+      email: normalizedEmail,
+      userHash: userHash,
+      sessionKey: megaBase64Encode(randomBytes(16)),
+      twoFactorCode: twoFactorCode,
+    );
 
-    final loginResponse = await _api(request);
+    final loginResponse = await _api(request, step: 'login');
     if (loginResponse is! Map) {
-      throw MegaException('Unexpected MEGA login response.');
+      throw MegaException('MEGA login returned an unexpected response.', step: 'login');
     }
 
     final masterKey = aesEcbDecrypt(
@@ -113,7 +149,7 @@ class MegaClient {
       final privk = aesEcbDecrypt(masterKey, padded);
       final rsa = decodePrivateKey(privk);
       if (rsa == null) {
-        throw MegaException('Could not decrypt the MEGA session.');
+        throw MegaException('Could not decrypt the MEGA session.', step: 'login');
       }
       final sidBytes = rsaDecryptSession(
         megaBase64Decode(loginResponse['csid'] as String),
@@ -121,7 +157,7 @@ class MegaClient {
       );
       _sid = megaBase64Encode(sidBytes.sublist(0, sidBytes.length < 43 ? sidBytes.length : 43));
     } else {
-      throw MegaException('MEGA did not return a session.');
+      throw MegaException('MEGA did not return a session.', step: 'login');
     }
 
     await refreshNodes();
@@ -133,7 +169,7 @@ class MegaClient {
   Future<void> logout() async {
     try {
       if (_sid != null) {
-        await _api({'a': 'sml'});
+        await _api({'a': 'sml'}, step: 'logout');
       }
     } catch (_) {
       // Local sign-out still proceeds if MEGA cannot be reached.
@@ -146,9 +182,9 @@ class MegaClient {
 
   Future<void> refreshNodes() async {
     _ensureLoggedIn();
-    final response = await _api({'a': 'f', 'c': 1});
+    final response = await _api({'a': 'f', 'c': 1}, step: 'fetch nodes');
     if (response is! Map || response['f'] is! List) {
-      throw MegaException('Could not load the MEGA file tree.');
+      throw MegaException('Could not load the MEGA file tree.', step: 'fetch nodes');
     }
     final parsed = <MegaNode>[];
     for (final raw in response['f'] as List) {
@@ -221,9 +257,9 @@ class MegaClient {
       throw MegaException('This MEGA node cannot be downloaded.');
     }
 
-    final info = await _api({'a': 'g', 'g': 1, 'n': node.handle});
+    final info = await _api({'a': 'g', 'g': 1, 'n': node.handle}, step: 'download');
     if (info is! Map || info['g'] is! String) {
-      throw MegaException('MEGA did not return a download URL.');
+      throw MegaException('MEGA did not return a download URL.', step: 'download');
     }
     final url = info['g'] as String;
     final size = (info['s'] as num?)?.toInt() ?? node.size;
@@ -382,15 +418,27 @@ class MegaClient {
     return null;
   }
 
-  Future<dynamic> _api(Map<String, dynamic> command, {int retries = 0}) async {
+  Future<dynamic> _api(
+    Map<String, dynamic> command, {
+    required String step,
+    int retries = 0,
+  }) async {
+    if (_apiCall != null) {
+      final result = await _apiCall(command);
+      if (result is int && result < 0) {
+        throw _errorForCode(result, step);
+      }
+      return result;
+    }
     final id = _sequence++;
-    return _sendApi(command, id: id, retries: retries);
+    return _sendApi(command, id: id, retries: retries, step: step);
   }
 
   Future<dynamic> _sendApi(
     Map<String, dynamic> command, {
     required int id,
     required int retries,
+    required String step,
     String? hashcash,
   }) async {
     final query = <String, String>{'id': '$id'};
@@ -411,21 +459,31 @@ class MegaClient {
 
     if (challenge != null && challenge.isNotEmpty) {
       if (retries >= 3) {
-        throw MegaException('MEGA proof-of-work challenge failed.');
+        throw MegaException(
+          'MEGA $step failed: proof-of-work challenge was rejected.',
+          step: step,
+        );
       }
       final token = await solveHashcash(challenge);
-      return _sendApi(command, id: id, retries: retries + 1, hashcash: token);
+      return _sendApi(command, id: id, retries: retries + 1, step: step, hashcash: token);
     }
 
     if (response.statusCode >= 500) {
       if (retries < 4) {
         await Future<void>.delayed(Duration(seconds: 1 << retries));
-        return _sendApi(command, id: id, retries: retries + 1);
+        return _sendApi(command, id: id, retries: retries + 1, step: step);
       }
-      throw MegaException('MEGA is temporarily unavailable.', retryable: true);
+      throw MegaException('MEGA is temporarily unavailable.', step: step, retryable: true);
     }
 
-    return _decodeApiBody(body, command, id, retries);
+    if (body.trim().isEmpty) {
+      throw MegaException(
+        'MEGA $step failed with an empty response (HTTP ${response.statusCode}).',
+        step: step,
+      );
+    }
+
+    return _decodeApiBody(body, command, id, retries, step);
   }
 
   Future<dynamic> _decodeApiBody(
@@ -433,6 +491,7 @@ class MegaClient {
     Map<String, dynamic> command,
     int id,
     int retries,
+    String step,
   ) async {
     final decoded = jsonDecode(body);
     dynamic payload = decoded;
@@ -442,25 +501,33 @@ class MegaClient {
     if (payload is int && payload < 0) {
       if (payload == -3 && retries < 4) {
         await Future<void>.delayed(Duration(seconds: 1 << retries));
-        return _sendApi(command, id: id, retries: retries + 1);
+        return _sendApi(command, id: id, retries: retries + 1, step: step);
       }
-      throw _errorForCode(payload);
+      throw _errorForCode(payload, step);
     }
     return payload;
   }
 
-  MegaException _errorForCode(int code) {
+  MegaException _errorForCode(int code, String step) {
     switch (code) {
+      case -2:
+        return MegaException('MEGA $step failed (-2).', code: code, step: step);
       case -9:
-        return MegaException('Email or password is incorrect.', code: code);
+        return MegaException(
+          step == 'login' || step == 'prelogin'
+              ? 'Email or password is incorrect.'
+              : 'MEGA $step failed (-9).',
+          code: code,
+          step: step,
+        );
       case -15:
-        return MegaException('The MEGA session expired. Sign in again.', code: code);
+        return MegaException('The MEGA session expired. Sign in again.', code: code, step: step);
       case -16:
-        return MegaException('This MEGA account is blocked.', code: code);
+        return MegaException('This MEGA account is blocked.', code: code, step: step);
       case -26:
         return MegaTwoFactorRequired();
       default:
-        return MegaException('MEGA request failed ($code).', code: code);
+        return MegaException('MEGA $step failed ($code).', code: code, step: step);
     }
   }
 

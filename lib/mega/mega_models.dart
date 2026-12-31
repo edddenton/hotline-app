@@ -1,8 +1,9 @@
 class MegaException implements Exception {
-  MegaException(this.message, {this.code, this.retryable = false});
+  MegaException(this.message, {this.code, this.step, this.retryable = false});
 
   final String message;
   final int? code;
+  final String? step;
   final bool retryable;
 
   @override

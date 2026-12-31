@@ -10,6 +10,7 @@ This repository is public. Do not commit MEGA emails, passwords, session tokens,
 2. Keep the session in platform secure storage so the next launch can resume without typing the password again.
 3. List `/Hotline/issues/2027/` as a dark grid of covers, matching `Name.html` to `Name.cover.jpg`.
 4. Download a tapped issue with a progress indicator, cache it in app-private storage, and open it in a WebView with JavaScript enabled.
+5. Sign-in errors name the failing MEGA step, such as prelogin or login, and do not include the email or password.
 5. Sign out, which clears the saved session and the local cache.
 
 ## MEGA approach
