@@ -67,28 +67,48 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   Future<void> _open(MagazineIssue issue) async {
-    setState(() {
-      _opening = issue;
-      _progress = 0;
-    });
+    final cached = await widget.library.isIssueCached(issue);
+    if (!mounted) {
+      return;
+    }
+    if (!cached) {
+      setState(() {
+        _opening = issue;
+        _progress = 0;
+      });
+    }
     try {
       final file = await widget.library.openIssue(
         issue,
         onProgress: (progress) {
-          if (mounted) {
-            setState(() => _progress = progress.fraction);
+          if (!mounted || cached) {
+            return;
           }
+          setState(() {
+            _opening = issue;
+            _progress = progress.fraction;
+          });
         },
       );
       if (!mounted) {
         return;
       }
+      // Drop the overlay before the reader covers the grid. Leaving it up
+      // until this method returns keeps a 100% download card over the grid
+      // after the reader is closed, while the library refresh is still running.
+      setState(() {
+        _opening = null;
+        _progress = null;
+      });
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ReaderPage(title: issue.title, file: file),
         ),
       );
-      await _reload();
+      if (!mounted) {
+        return;
+      }
+      await _refreshCachedState();
     } on MegaException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -101,12 +121,24 @@ class _LibraryPageState extends State<LibraryPage> {
         );
       }
     } finally {
-      if (mounted) {
+      if (mounted && _opening != null) {
         setState(() {
           _opening = null;
           _progress = null;
         });
       }
+    }
+  }
+
+  Future<void> _refreshCachedState() async {
+    try {
+      final snapshot = await widget.library.load();
+      if (!mounted) {
+        return;
+      }
+      setState(() => _snapshot = snapshot);
+    } catch (_) {
+      // The grid stays usable if the cached badge cannot be refreshed.
     }
   }
 

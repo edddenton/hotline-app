@@ -9,7 +9,7 @@ This repository is public. Do not commit MEGA emails, passwords, session tokens,
 1. Sign in to MEGA with email and password entered in the app. If the account asks for 2FA, the login screen shows a code field.
 2. Keep the session in platform secure storage so the next launch can resume without typing the password again.
 3. List `/Hotline/issues/2027/` as a dark grid of covers, matching `Name.html` to `Name.cover.jpg`.
-4. Download a tapped issue with a progress indicator, cache it in app-private storage, and open it in a WebView with JavaScript enabled.
+4. Download a tapped issue with a progress indicator, cache it in app-private storage, and open it in a WebView with JavaScript enabled. Open original shows the full-resolution image in an in-app viewer with pinch, zoom, pan, and save.
 5. Sign-in errors name the failing MEGA step, such as prelogin or login, and do not include the email or password.
 6. Show the app version and build on the login screen and the issue library.
 7. Sign out, which clears the saved session and the local cache.
@@ -55,8 +55,8 @@ Unit tests cover cover/issue matching, cache lookup and recovery, and MEGA crypt
 GitHub Actions builds only when a tag matching `v*` is pushed:
 
 ```bash
-git tag v0.1.3
-git push origin v0.1.3
+git tag v0.1.4
+git push origin v0.1.4
 ```
 
 The workflow runs analyze/tests, builds the Android APK on Ubuntu and a Windows zip on `windows-latest`, then attaches both files to the GitHub Release for that tag.
