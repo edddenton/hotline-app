@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app_version.dart';
 import '../mega/mega_client.dart';
 import '../mega/mega_models.dart';
 
@@ -63,7 +64,9 @@ class _LoginPageState extends State<LoginPage> {
     } on MegaException catch (error) {
       setState(() => _error = error.message);
     } catch (_) {
-      setState(() => _error = 'Could not sign in. Check the network and try again.');
+      setState(
+        () => _error = 'Could not sign in. Check the network and try again.',
+      );
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -74,71 +77,95 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Hotline',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Sign in with your MEGA account. Credentials stay on this device.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-                TextField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.username],
-                  decoration: const InputDecoration(labelText: 'MEGA email'),
-                  enabled: !_busy,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _password,
-                  obscureText: true,
-                  autofillHints: const [AutofillHints.password],
-                  decoration: const InputDecoration(labelText: 'Password'),
-                  enabled: !_busy,
-                  onSubmitted: (_) => _submit(),
-                ),
-                if (_needsTwoFactor) ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _twoFactor,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: '2FA code'),
-                    enabled: !_busy,
-                    onSubmitted: (_) => _submit(),
+      body: Column(
+        children: [
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Hotline',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Sign in with your MEGA account. Credentials stay on this device.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 24),
+                      TextField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.username],
+                        decoration: const InputDecoration(
+                          labelText: 'MEGA email',
+                        ),
+                        enabled: !_busy,
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _password,
+                        obscureText: true,
+                        autofillHints: const [AutofillHints.password],
+                        decoration: const InputDecoration(
+                          labelText: 'Password',
+                        ),
+                        enabled: !_busy,
+                        onSubmitted: (_) => _submit(),
+                      ),
+                      if (_needsTwoFactor) ...[
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _twoFactor,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: '2FA code',
+                          ),
+                          enabled: !_busy,
+                          onSubmitted: (_) => _submit(),
+                        ),
+                      ],
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _error!,
+                          style: const TextStyle(color: Colors.redAccent),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      FilledButton(
+                        onPressed: _busy ? null : _submit,
+                        child: _busy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Sign in'),
+                      ),
+                    ],
                   ),
-                ],
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_error!, style: const TextStyle(color: Colors.redAccent)),
-                ],
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: _busy ? null : _submit,
-                  child: _busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Sign in'),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 16),
+            child: Text(
+              HotlineVersion.label,
+              style: TextStyle(color: Colors.white38, fontSize: 12),
+            ),
+          ),
+        ],
       ),
     );
   }

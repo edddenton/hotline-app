@@ -14,6 +14,11 @@ Map<String, dynamic> buildPreloginRequest(String email) {
   return {'a': 'us0', 'user': email.trim().toLowerCase()};
 }
 
+/// Builds the MEGA fetch-nodes command used by the official SDK and web client.
+Map<String, dynamic> buildFetchNodesRequest() {
+  return {'a': 'f', 'c': 1, 'r': 1};
+}
+
 /// Builds the MEGA login command.
 ///
 /// Official clients send a random 16-byte `sek` with `us`. Version 2 accounts
@@ -42,10 +47,10 @@ class MegaClient {
     HttpClient? httpClient,
     MegaApiCall? apiCall,
     this.userAgent = 'Hotline/0.1',
-  })  : _sessionStore = sessionStore ?? SecureSessionStore(),
-        _http = httpClient ?? HttpClient(),
-        // ignore: prefer_initializing_formals
-        _apiCall = apiCall;
+  }) : _sessionStore = sessionStore ?? SecureSessionStore(),
+       _http = httpClient ?? HttpClient(),
+       // ignore: prefer_initializing_formals
+       _apiCall = apiCall;
 
   static const _apiRoot = 'https://g.api.mega.co.nz/cs';
   static const issuesPath = '/Hotline/issues/2027';
@@ -93,31 +98,51 @@ class MegaClient {
       throw MegaException('Enter your MEGA email and password.');
     }
 
-    final prelogin = await _api(buildPreloginRequest(normalizedEmail), step: 'prelogin');
+    final prelogin = await _api(
+      buildPreloginRequest(normalizedEmail),
+      step: 'prelogin',
+    );
     if (prelogin is! Map) {
-      throw MegaException('MEGA prelogin returned an unexpected response.', step: 'prelogin');
+      throw MegaException(
+        'MEGA prelogin returned an unexpected response.',
+        step: 'prelogin',
+      );
     }
 
     late final Uint8List passwordAes;
     late final String userHash;
     final version = prelogin['v'];
-    final versionNumber = version is num ? version.toInt() : int.tryParse('$version');
+    final versionNumber = version is num
+        ? version.toInt()
+        : int.tryParse('$version');
     if (versionNumber == 2) {
       final saltValue = prelogin['s'];
       if (saltValue is! String || saltValue.isEmpty) {
-        throw MegaException('MEGA prelogin did not return an account salt.', step: 'prelogin');
+        throw MegaException(
+          'MEGA prelogin did not return an account salt.',
+          step: 'prelogin',
+        );
       }
       final salt = megaBase64Decode(saltValue);
-      final derived = prepareKeyV2(Uint8List.fromList(utf8.encode(password)), salt);
+      final derived = prepareKeyV2(
+        Uint8List.fromList(utf8.encode(password)),
+        salt,
+      );
       passwordAes = Uint8List.fromList(derived.sublist(0, 16));
       userHash = megaBase64Encode(derived.sublist(16));
     } else if (versionNumber == 1) {
       passwordAes = prepareKeyV1(Uint8List.fromList(utf8.encode(password)));
       userHash = megaBase64Encode(
-        stringHash(Uint8List.fromList(utf8.encode(normalizedEmail)), passwordAes),
+        stringHash(
+          Uint8List.fromList(utf8.encode(normalizedEmail)),
+          passwordAes,
+        ),
       );
     } else {
-      throw MegaException('This MEGA account version is not supported.', step: 'prelogin');
+      throw MegaException(
+        'This MEGA account version is not supported.',
+        step: 'prelogin',
+      );
     }
 
     final request = buildLoginRequest(
@@ -129,7 +154,10 @@ class MegaClient {
 
     final loginResponse = await _api(request, step: 'login');
     if (loginResponse is! Map) {
-      throw MegaException('MEGA login returned an unexpected response.', step: 'login');
+      throw MegaException(
+        'MEGA login returned an unexpected response.',
+        step: 'login',
+      );
     }
 
     final masterKey = aesEcbDecrypt(
@@ -140,7 +168,8 @@ class MegaClient {
 
     if (loginResponse['tsid'] is String) {
       _sid = loginResponse['tsid'] as String;
-    } else if (loginResponse['csid'] is String && loginResponse['privk'] is String) {
+    } else if (loginResponse['csid'] is String &&
+        loginResponse['privk'] is String) {
       final encryptedPrivk = megaBase64Decode(loginResponse['privk'] as String);
       final paddedLength =
           encryptedPrivk.length + ((16 - encryptedPrivk.length % 16) % 16);
@@ -149,13 +178,26 @@ class MegaClient {
       final privk = aesEcbDecrypt(masterKey, padded);
       final rsa = decodePrivateKey(privk);
       if (rsa == null) {
-        throw MegaException('Could not decrypt the MEGA session.', step: 'login');
+        throw MegaException(
+          'Could not decrypt the MEGA session.',
+          step: 'login',
+        );
       }
       final sidBytes = rsaDecryptSession(
         megaBase64Decode(loginResponse['csid'] as String),
         rsa,
       );
-      _sid = megaBase64Encode(sidBytes.sublist(0, sidBytes.length < 43 ? sidBytes.length : 43));
+      final userHandle = loginResponse['u'];
+      if (userHandle is String &&
+          userHandle.length == 11 &&
+          utf8.decode(sidBytes.sublist(16, 27), allowMalformed: true) !=
+              userHandle) {
+        throw MegaException(
+          'Could not decrypt the MEGA session.',
+          step: 'login',
+        );
+      }
+      _sid = megaBase64Encode(sidBytes);
     } else {
       throw MegaException('MEGA did not return a session.', step: 'login');
     }
@@ -182,16 +224,21 @@ class MegaClient {
 
   Future<void> refreshNodes() async {
     _ensureLoggedIn();
-    final response = await _api({'a': 'f', 'c': 1}, step: 'fetch nodes');
+    final response = await _api(buildFetchNodesRequest(), step: 'fetch nodes');
     if (response is! Map || response['f'] is! List) {
-      throw MegaException('Could not load the MEGA file tree.', step: 'fetch nodes');
+      throw MegaException(
+        'Could not load the MEGA file tree.',
+        step: 'fetch nodes',
+      );
     }
     final parsed = <MegaNode>[];
     for (final raw in response['f'] as List) {
       if (raw is! Map) {
         continue;
       }
-      final node = _parseNode(raw.map((key, value) => MapEntry(key.toString(), value)));
+      final node = _parseNode(
+        raw.map((key, value) => MapEntry(key.toString(), value)),
+      );
       if (node != null) {
         parsed.add(node);
       }
@@ -257,9 +304,16 @@ class MegaClient {
       throw MegaException('This MEGA node cannot be downloaded.');
     }
 
-    final info = await _api({'a': 'g', 'g': 1, 'n': node.handle}, step: 'download');
+    final info = await _api({
+      'a': 'g',
+      'g': 1,
+      'n': node.handle,
+    }, step: 'download');
     if (info is! Map || info['g'] is! String) {
-      throw MegaException('MEGA did not return a download URL.', step: 'download');
+      throw MegaException(
+        'MEGA did not return a download URL.',
+        step: 'download',
+      );
     }
     final url = info['g'] as String;
     final size = (info['s'] as num?)?.toInt() ?? node.size;
@@ -303,7 +357,12 @@ class MegaClient {
 
       final tail = pending.takeBytes();
       if (tail.isNotEmpty) {
-        final plain = ctrCrypt(key.aesKey, key.nonce, Uint8List.fromList(tail), start: offset);
+        final plain = ctrCrypt(
+          key.aesKey,
+          key.nonce,
+          Uint8List.fromList(tail),
+          start: offset,
+        );
         mac.update(plain);
         sink.add(plain);
         received += tail.length;
@@ -354,7 +413,10 @@ class MegaClient {
     if ((kind == MegaNodeKind.file || kind == MegaNodeKind.folder) &&
         raw['k'] is String &&
         _masterKey != null) {
-      final decrypted = _decryptNodeKey(raw['k'] as String, kind == MegaNodeKind.file);
+      final decrypted = _decryptNodeKey(
+        raw['k'] as String,
+        kind == MegaNodeKind.file,
+      );
       if (decrypted != null) {
         if (kind == MegaNodeKind.file) {
           fileKey = decrypted;
@@ -385,7 +447,10 @@ class MegaClient {
       kind: kind,
       name: name,
       size: (raw['s'] as num?)?.toInt() ?? 0,
-      createdAt: DateTime.fromMillisecondsSinceEpoch(timestamp * 1000, isUtc: true),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(
+        timestamp * 1000,
+        isUtc: true,
+      ),
       fileKey: fileKey,
       folderKey: folderKey,
     );
@@ -465,7 +530,13 @@ class MegaClient {
         );
       }
       final token = await solveHashcash(challenge);
-      return _sendApi(command, id: id, retries: retries + 1, step: step, hashcash: token);
+      return _sendApi(
+        command,
+        id: id,
+        retries: retries + 1,
+        step: step,
+        hashcash: token,
+      );
     }
 
     if (response.statusCode >= 500) {
@@ -473,7 +544,11 @@ class MegaClient {
         await Future<void>.delayed(Duration(seconds: 1 << retries));
         return _sendApi(command, id: id, retries: retries + 1, step: step);
       }
-      throw MegaException('MEGA is temporarily unavailable.', step: step, retryable: true);
+      throw MegaException(
+        'MEGA is temporarily unavailable.',
+        step: step,
+        retryable: true,
+      );
     }
 
     if (body.trim().isEmpty) {
@@ -521,13 +596,25 @@ class MegaClient {
           step: step,
         );
       case -15:
-        return MegaException('The MEGA session expired. Sign in again.', code: code, step: step);
+        return MegaException(
+          'The MEGA session expired. Sign in again.',
+          code: code,
+          step: step,
+        );
       case -16:
-        return MegaException('This MEGA account is blocked.', code: code, step: step);
+        return MegaException(
+          'This MEGA account is blocked.',
+          code: code,
+          step: step,
+        );
       case -26:
         return MegaTwoFactorRequired();
       default:
-        return MegaException('MEGA $step failed ($code).', code: code, step: step);
+        return MegaException(
+          'MEGA $step failed ($code).',
+          code: code,
+          step: step,
+        );
     }
   }
 

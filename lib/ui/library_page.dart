@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app_version.dart';
 import '../library/issue_matcher.dart';
 import '../library/library_service.dart';
 import '../mega/mega_models.dart';
@@ -90,7 +91,8 @@ class _LibraryPageState extends State<LibraryPage> {
       await _reload();
     } on MegaException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
       }
     } catch (_) {
       if (mounted) {
@@ -127,12 +129,19 @@ class _LibraryPageState extends State<LibraryPage> {
           ),
         ],
       ),
+      bottomNavigationBar: const SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(bottom: 8, top: 4),
+          child: Text(
+            HotlineVersion.label,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white38, fontSize: 12),
+          ),
+        ),
+      ),
       body: Stack(
         children: [
-          RefreshIndicator(
-            onRefresh: _reload,
-            child: _buildBody(),
-          ),
+          RefreshIndicator(onRefresh: _reload, child: _buildBody()),
           if (_opening != null)
             ColoredBox(
               color: Colors.black54,
@@ -149,7 +158,9 @@ class _LibraryPageState extends State<LibraryPage> {
                           const SizedBox(height: 16),
                           LinearProgressIndicator(value: _progress),
                           const SizedBox(height: 8),
-                          Text('${((_progress ?? 0) * 100).toStringAsFixed(0)}%'),
+                          Text(
+                            '${((_progress ?? 0) * 100).toStringAsFixed(0)}%',
+                          ),
                         ],
                       ),
                     ),
@@ -224,11 +235,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
-                issue.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
+              Text(issue.title, maxLines: 2, overflow: TextOverflow.ellipsis),
               if (cached)
                 const Text(
                   'Cached',
