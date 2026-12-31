@@ -93,6 +93,23 @@ const hotlineOriginalImageBridge = r'''
 })();
 ''';
 
+/// Whether a WebView navigation is the original image rather than the issue.
+bool isOriginalImageNavigation(String url, {required String issueUrl}) {
+  if (url.isEmpty || url == issueUrl || url.startsWith('$issueUrl#')) {
+    return false;
+  }
+  final lower = url.toLowerCase();
+  if (lower.startsWith('data:image') || lower.startsWith('blob:')) {
+    return true;
+  }
+  final path = Uri.tryParse(url)?.path.toLowerCase() ?? lower;
+  return path.endsWith('.jpg') ||
+      path.endsWith('.jpeg') ||
+      path.endsWith('.png') ||
+      path.endsWith('.webp') ||
+      path.endsWith('.gif');
+}
+
 /// Reads the image source out of a WebView bridge message.
 String? originalImageSourceFromMessage(Object? message) {
   Object? decoded = message;
