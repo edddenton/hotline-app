@@ -11,7 +11,10 @@ String megaBase64Encode(List<int> data) {
 }
 
 Uint8List megaBase64Decode(String input) {
-  var normalized = input.replaceAll('-', '+').replaceAll('_', '/').replaceAll(',', '');
+  var normalized = input
+      .replaceAll('-', '+')
+      .replaceAll('_', '/')
+      .replaceAll(',', '');
   final pad = (4 - normalized.length % 4) % 4;
   normalized = normalized.padRight(normalized.length + pad, '=');
   return Uint8List.fromList(base64.decode(normalized));
@@ -29,8 +32,7 @@ Uint8List _aesEcb(bool encrypt, Uint8List key, Uint8List data) {
   if (data.length % 16 != 0) {
     throw ArgumentError('AES-ECB input must be a multiple of 16 bytes');
   }
-  final cipher = ECBBlockCipher(AESEngine())
-    ..init(encrypt, KeyParameter(key));
+  final cipher = ECBBlockCipher(AESEngine())..init(encrypt, KeyParameter(key));
   final out = Uint8List(data.length);
   for (var offset = 0; offset < data.length; offset += 16) {
     cipher.processBlock(data, offset, out, offset);
@@ -62,8 +64,22 @@ Uint8List _aesCbc(bool encrypt, Uint8List key, Uint8List data, Uint8List iv) {
 /// Legacy MEGA password key derivation for account version 1.
 Uint8List prepareKeyV1(Uint8List password) {
   var pkey = Uint8List.fromList(const [
-    0x93, 0xC4, 0x67, 0xE3, 0x7D, 0xB0, 0xC7, 0xA4,
-    0xD1, 0xBE, 0x3F, 0x81, 0x01, 0x52, 0xCB, 0x56,
+    0x93,
+    0xC4,
+    0x67,
+    0xE3,
+    0x7D,
+    0xB0,
+    0xC7,
+    0xA4,
+    0xD1,
+    0xBE,
+    0x3F,
+    0x81,
+    0x01,
+    0x52,
+    0xCB,
+    0x56,
   ]);
   for (var round = 0; round < 65536; round++) {
     for (var j = 0; j < password.length; j += 16) {
@@ -148,7 +164,12 @@ MegaFileKey unpackFileKey(Uint8List fileKey) {
   );
 }
 
-Uint8List ctrCrypt(Uint8List aesKey, Uint8List nonce, Uint8List data, {int start = 0}) {
+Uint8List ctrCrypt(
+  Uint8List aesKey,
+  Uint8List nonce,
+  Uint8List data, {
+  int start = 0,
+}) {
   if (start % 16 != 0) {
     throw ArgumentError('CTR start offset must be a multiple of 16');
   }
@@ -177,7 +198,7 @@ void _incrementCounter(Uint8List iv, int blocks) {
 /// MEGA chunked CBC-MAC, condensed to 8 bytes.
 class MegaMac {
   MegaMac(this.aesKey, Uint8List nonce)
-      : _nonce = Uint8List.fromList(nonce.sublist(0, 8)) {
+    : _nonce = Uint8List.fromList(nonce.sublist(0, 8)) {
     _mac = Uint8List(16);
     _mac.setRange(0, 8, _nonce);
     _mac.setRange(8, 16, _nonce);
@@ -309,11 +330,53 @@ MegaRsaPrivateKey? decodePrivateKey(Uint8List privk) {
   return MegaRsaPrivateKey(p: parts[0], q: parts[1], d: parts[2], u: parts[3]);
 }
 
+/// MEGA session id length in bytes. The API `sid` is this value, base64url-encoded.
+const megaSessionIdLength = 43;
+
 Uint8List rsaDecryptSession(Uint8List csid, MegaRsaPrivateKey key) {
   final cipher = _mpiToBigInt(csid);
   final modulus = key.p * key.q;
   final plain = cipher.modPow(key.d, modulus);
-  return _bigIntToBytes(plain);
+  return megaSessionIdFromPlaintext(plain, key.p, key.q);
+}
+
+/// Rebuilds the 43-byte MEGA session id from an RSA plaintext.
+///
+/// The official SDK keeps the leading zero bytes that a raw integer encoding
+/// drops. The encoded length is `max(byteLength(p) + byteLength(q) - 2,
+/// byteLength(plaintext))`, and the session id is the first 43 bytes of that
+/// big-endian value.
+Uint8List megaSessionIdFromPlaintext(BigInt plain, BigInt p, BigInt q) {
+  final factorBytes = _byteLength(p) + _byteLength(q);
+  final plainBytes = _byteLength(plain);
+  final encodedLength = plainBytes > factorBytes - 2
+      ? plainBytes
+      : factorBytes - 2;
+  final encoded = _bigIntToFixedBytes(plain, encodedLength);
+  if (encoded.length < megaSessionIdLength) {
+    throw ArgumentError('MEGA RSA session plaintext is too short');
+  }
+  return Uint8List.fromList(encoded.sublist(0, megaSessionIdLength));
+}
+
+int _byteLength(BigInt value) {
+  if (value == BigInt.zero) {
+    return 1;
+  }
+  return (value.bitLength + 7) >> 3;
+}
+
+Uint8List _bigIntToFixedBytes(BigInt value, int length) {
+  final raw = _bigIntToBytes(value);
+  if (raw.length == length) {
+    return raw;
+  }
+  if (raw.length > length) {
+    return Uint8List.fromList(raw.sublist(raw.length - length));
+  }
+  final out = Uint8List(length);
+  out.setRange(length - raw.length, length, raw);
+  return out;
 }
 
 BigInt _mpiToBigInt(List<int> mpi) {
@@ -366,7 +429,8 @@ Future<String> solveHashcash(String challenge) async {
     view.setUint32(0, nonce, Endian.big);
     body.setRange(0, 4, prefix);
     final digest = sha256.convert(body).bytes;
-    final head = (digest[0] << 24) | (digest[1] << 16) | (digest[2] << 8) | digest[3];
+    final head =
+        (digest[0] << 24) | (digest[1] << 16) | (digest[2] << 8) | digest[3];
     if (head <= threshold) {
       return '1:${parts[3]}:${megaBase64Encode(prefix)}';
     }
@@ -379,7 +443,9 @@ Future<String> solveHashcash(String challenge) async {
 
 Uint8List randomBytes(int length) {
   final random = Random.secure();
-  return Uint8List.fromList(List<int>.generate(length, (_) => random.nextInt(256)));
+  return Uint8List.fromList(
+    List<int>.generate(length, (_) => random.nextInt(256)),
+  );
 }
 
 bool constantTimeEquals(List<int> a, List<int> b) {

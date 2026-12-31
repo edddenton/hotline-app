@@ -25,7 +25,10 @@ void main() {
     );
 
     await expectLater(
-      client.login(email: 'Nobody@Example.COM', password: 'not-a-real-password'),
+      client.login(
+        email: 'Nobody@Example.COM',
+        password: 'not-a-real-password',
+      ),
       throwsA(
         isA<MegaException>().having(
           (error) => error.message,
@@ -46,28 +49,34 @@ void main() {
     expect(megaBase64Decode(commands[1]['sek'] as String), hasLength(16));
   });
 
-  test('login errors name the failing step without echoing credentials', () async {
-    final client = MegaClient(
-      sessionStore: MemorySessionStore(),
-      apiCall: (command) async {
-        if (command['a'] == 'us0') {
-          return {'v': 2, 's': megaBase64Encode(Uint8List(16))};
-        }
-        return -2;
-      },
-    );
+  test(
+    'login errors name the failing step without echoing credentials',
+    () async {
+      final client = MegaClient(
+        sessionStore: MemorySessionStore(),
+        apiCall: (command) async {
+          if (command['a'] == 'us0') {
+            return {'v': 2, 's': megaBase64Encode(Uint8List(16))};
+          }
+          return -2;
+        },
+      );
 
-    try {
-      await client.login(email: 'nobody@example.com', password: 'secret-password');
-      fail('login should fail');
-    } on MegaException catch (error) {
-      expect(error.code, -2);
-      expect(error.step, 'login');
-      expect(error.message, 'MEGA login failed (-2).');
-      expect(error.message.contains('secret-password'), isFalse);
-      expect(error.message.contains('nobody@example.com'), isFalse);
-    }
-  });
+      try {
+        await client.login(
+          email: 'nobody@example.com',
+          password: 'secret-password',
+        );
+        fail('login should fail');
+      } on MegaException catch (error) {
+        expect(error.code, -2);
+        expect(error.step, 'login');
+        expect(error.message, 'MEGA login failed (-2).');
+        expect(error.message.contains('secret-password'), isFalse);
+        expect(error.message.contains('nobody@example.com'), isFalse);
+      }
+    },
+  );
 
   test('prelogin errors name the prelogin step', () async {
     final client = MegaClient(
@@ -76,12 +85,19 @@ void main() {
     );
 
     try {
-      await client.login(email: 'nobody@example.com', password: 'secret-password');
+      await client.login(
+        email: 'nobody@example.com',
+        password: 'secret-password',
+      );
       fail('login should fail');
     } on MegaException catch (error) {
       expect(error.step, 'prelogin');
       expect(error.message, 'MEGA prelogin failed (-2).');
     }
+  });
+
+  test('fetch nodes uses the official f command shape', () {
+    expect(buildFetchNodesRequest(), {'a': 'f', 'c': 1, 'r': 1});
   });
 
   test('buildLoginRequest matches the official us shape', () {
