@@ -67,25 +67,37 @@ class MegaClient {
 
   bool get isLoggedIn => _sid != null && _masterKey != null;
 
+  Future<bool> hasSavedSession() async {
+    return await _sessionStore.read() != null;
+  }
+
+  Future<void> discardSession() => _discardSession();
+
+  /// Restores a saved session. Any failure discards it so launch can return to login.
   Future<bool> resumeSession() async {
     final saved = await _sessionStore.read();
-    if (saved == null) {
+    if (saved == null || !saved.isCurrent) {
+      if (saved != null) {
+        await _sessionStore.clear();
+      }
       return false;
     }
-    _sid = saved.sid;
-    _masterKey = megaBase64Decode(saved.masterKey);
     try {
+      _sid = saved.sid;
+      _masterKey = megaBase64Decode(saved.masterKey);
       await refreshNodes();
       return true;
-    } on MegaException catch (error) {
-      if (error.code == -15) {
-        await _sessionStore.clear();
-        _sid = null;
-        _masterKey = null;
-        return false;
-      }
-      rethrow;
+    } catch (_) {
+      await _discardSession();
+      return false;
     }
+  }
+
+  Future<void> _discardSession() async {
+    _sid = null;
+    _masterKey = null;
+    _nodes = const [];
+    await _sessionStore.clear();
   }
 
   Future<void> login({

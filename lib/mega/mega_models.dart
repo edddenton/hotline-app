@@ -12,21 +12,40 @@ class MegaException implements Exception {
 
 class MegaTwoFactorRequired extends MegaException {
   MegaTwoFactorRequired()
-      : super('Two-factor authentication is required.', code: -26);
+    : super('Two-factor authentication is required.', code: -26);
 }
 
 class MegaSession {
-  MegaSession({required this.sid, required this.masterKey});
+  MegaSession({
+    required this.sid,
+    required this.masterKey,
+    this.version = currentVersion,
+  });
+
+  /// Bump this when the stored session layout or session-id derivation changes.
+  static const currentVersion = 2;
 
   final String sid;
   final String masterKey;
+  final int version;
 
-  Map<String, String> toJson() => {'sid': sid, 'masterKey': masterKey};
+  bool get isCurrent => version == currentVersion;
+
+  Map<String, Object> toJson() => {
+    'version': version,
+    'sid': sid,
+    'masterKey': masterKey,
+  };
 
   factory MegaSession.fromJson(Map<String, dynamic> json) {
+    final versionValue = json['version'];
+    final version = versionValue is num
+        ? versionValue.toInt()
+        : int.tryParse('$versionValue') ?? 1;
     return MegaSession(
       sid: json['sid'] as String,
       masterKey: json['masterKey'] as String,
+      version: version,
     );
   }
 }
@@ -55,8 +74,7 @@ class MegaNode {
   final List<int>? folderKey;
 
   bool get isFile => kind == MegaNodeKind.file;
-  bool get isFolder =>
-      kind == MegaNodeKind.folder || kind == MegaNodeKind.root;
+  bool get isFolder => kind == MegaNodeKind.folder || kind == MegaNodeKind.root;
 }
 
 class MegaDownloadProgress {

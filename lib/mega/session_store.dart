@@ -14,7 +14,14 @@ class MemorySessionStore implements SessionStore {
   MegaSession? _session;
 
   @override
-  Future<MegaSession?> read() async => _session;
+  Future<MegaSession?> read() async {
+    final session = _session;
+    if (session != null && !session.isCurrent) {
+      _session = null;
+      return null;
+    }
+    return session;
+  }
 
   @override
   Future<void> write(MegaSession session) async {
@@ -29,27 +36,33 @@ class MemorySessionStore implements SessionStore {
 
 class SecureSessionStore implements SessionStore {
   SecureSessionStore({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
-  static const _key = 'hotline.session.v1';
+  static const _key = 'hotline.session.v2';
+  static const _legacyKey = 'hotline.session.v1';
   final FlutterSecureStorage _storage;
 
   @override
   Future<MegaSession?> read() async {
+    await _storage.delete(key: _legacyKey);
     final raw = await _storage.read(key: _key);
     if (raw == null || raw.isEmpty) {
       return null;
     }
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is Map<String, dynamic>) {
-        return MegaSession.fromJson(decoded);
+      final session = decoded is Map<String, dynamic>
+          ? MegaSession.fromJson(decoded)
+          : decoded is Map
+          ? MegaSession.fromJson(
+              decoded.map((key, value) => MapEntry(key.toString(), value)),
+            )
+          : null;
+      if (session == null || !session.isCurrent) {
+        await clear();
+        return null;
       }
-      if (decoded is Map) {
-        return MegaSession.fromJson(
-          decoded.map((key, value) => MapEntry(key.toString(), value)),
-        );
-      }
+      return session;
     } catch (_) {
       await clear();
     }

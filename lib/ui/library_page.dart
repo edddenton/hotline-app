@@ -184,6 +184,14 @@ class _LibraryPageState extends State<LibraryPage> {
             padding: const EdgeInsets.all(24),
             child: Text(_error!, textAlign: TextAlign.center),
           ),
+          Center(
+            child: FilledButton(
+              onPressed: () async {
+                await widget.onSignOut();
+              },
+              child: const Text('Back to login'),
+            ),
+          ),
         ],
       );
     }

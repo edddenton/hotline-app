@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart';
 
+import 'app_version.dart';
 import 'library/library_service.dart';
 import 'mega/mega_client.dart';
 import 'ui/library_page.dart';
@@ -42,24 +43,26 @@ class _HotlineAppState extends State<HotlineApp> {
   }
 
   Future<void> _restore() async {
+    var resumed = false;
+    String? bootError;
     try {
-      final resumed = await _client.resumeSession();
-      if (!mounted) {
-        return;
+      final hadSession = await _client.hasSavedSession();
+      resumed = await _client.resumeSession();
+      if (hadSession && !resumed) {
+        bootError = 'Saved sign-in could not be restored. Sign in again.';
       }
-      setState(() {
-        _signedIn = resumed;
-        _booting = false;
-      });
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _bootError = error.toString();
-        _booting = false;
-      });
+    } catch (_) {
+      await _client.discardSession();
+      bootError = 'Saved sign-in could not be restored. Sign in again.';
     }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _signedIn = resumed;
+      _bootError = bootError;
+      _booting = false;
+    });
   }
 
   Future<void> _signOut() async {
@@ -86,17 +89,30 @@ class _HotlineAppState extends State<HotlineApp> {
         useMaterial3: true,
       ),
       home: _booting
-          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          ? const Scaffold(
+              body: Column(
+                children: [
+                  Expanded(child: Center(child: CircularProgressIndicator())),
+                  Padding(
+                    padding: EdgeInsets.only(bottom: 16),
+                    child: Text(
+                      HotlineVersion.label,
+                      style: TextStyle(color: Colors.white38, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            )
           : _signedIn
-              ? LibraryPage(library: _library, onSignOut: _signOut)
-              : LoginPage(
-                  client: _client,
-                  bootError: _bootError,
-                  onSignedIn: () => setState(() {
-                    _signedIn = true;
-                    _bootError = null;
-                  }),
-                ),
+          ? LibraryPage(library: _library, onSignOut: _signOut)
+          : LoginPage(
+              client: _client,
+              bootError: _bootError,
+              onSignedIn: () => setState(() {
+                _signedIn = true;
+                _bootError = null;
+              }),
+            ),
     );
   }
 }
