@@ -1,0 +1,28 @@
+name: hotline
+description: Private personal photo-magazine viewer for MEGA-hosted Hotline issues.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  crypto: ^3.0.6
+  flutter_secure_storage: ^11.2.0
+  path_provider: ^2.1.5
+  pointycastle: ^3.9.1
+  webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
+  webview_flutter_windows: ^1.4.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

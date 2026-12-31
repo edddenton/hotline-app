@@ -1,1 +1,65 @@
-# hotline-app
+# Hotline
+
+Proof of concept for a private photo-magazine viewer. One Flutter codebase builds an Android APK and a Windows desktop app. Issues stay on MEGA and are decrypted on the device.
+
+This repository is public. Do not commit MEGA emails, passwords, session tokens, or signing keys.
+
+## What the PoC does
+
+1. Sign in to MEGA with email and password entered in the app. If the account asks for 2FA, the login screen shows a code field.
+2. Keep the session in platform secure storage so the next launch can resume without typing the password again.
+3. List `/Hotline/issues/2027/` as a dark grid of covers, matching `Name.html` to `Name.cover.jpg`.
+4. Download a tapped issue with a progress indicator, cache it in app-private storage, and open it in a WebView with JavaScript enabled.
+5. Sign out, which clears the saved session and the local cache.
+
+## MEGA approach
+
+The official MEGA SDK is C++ and has no Flutter plugin. Building it for Android and Windows needs vcpkg, a long native compile, and extra CI minutes. This PoC talks to MEGA's HTTPS API from Dart and decrypts files locally with the same AES scheme used by MEGA clients. The official SDK remains the better long-term connector if a later build can package it cleanly.
+
+## Requirements
+
+- Flutter 3.50.4 stable
+- Android SDK for APK builds
+- Windows 11 with Visual Studio C++ tools and the WebView2 Runtime for desktop builds
+- A MEGA account that already contains `/Hotline/issues/2027/`
+
+## Build
+
+```bash
+flutter pub get
+flutter test
+flutter build apk --release
+flutter build windows --release
+```
+
+Android output: `build/app/outputs/flutter-apk/app-release.apk`
+
+Windows output: `build/windows/x64/runner/Release/` (copy the whole folder)
+
+The release APK is currently signed with the debug key so the PoC can be sideloaded. Use a private release keystore before any wider distribution.
+
+## Test
+
+```bash
+flutter analyze
+flutter test
+```
+
+Unit tests cover cover/issue matching, cache lookup and recovery, and MEGA crypto helpers against known vectors. They do not sign in to MEGA.
+
+## Release builds
+
+GitHub Actions builds only when a tag matching `v*` is pushed:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The workflow runs analyze/tests, builds the Android APK on Ubuntu and a Windows zip on `windows-latest`, then attaches both files to the GitHub Release for that tag.
+
+## Device notes
+
+- Android: sideload the APK. The app needs network access to reach MEGA.
+- Windows: WebView2 ships with Windows 11. If the reader cannot start, install the Evergreen WebView2 Runtime.
+- Pinch and double-tap zoom come from the issue HTML. The WebView also leaves JavaScript and zoom enabled.
