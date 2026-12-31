@@ -11,14 +11,16 @@ const _pngBase64 =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
 void main() {
-  test('bridge script hooks Open original without changing magazine HTML', () {
-    expect(hotlineOriginalImageBridge, contains('window.open'));
-    expect(hotlineOriginalImageBridge, contains('open original'));
+  test('bridge script hooks only the lightbox original link', () {
+    expect(hotlineOriginalImageBridge, contains('lb-original'));
+    expect(hotlineOriginalImageBridge, contains('hotlineHandleAppBack'));
     expect(hotlineOriginalImageBridge, contains('HotlineOriginal'));
     expect(hotlineOriginalImageBridge, contains('chrome.webview.postMessage'));
+    expect(hotlineOriginalImageBridge, isNot(contains('open original')));
+    expect(hotlineOriginalImageBridge, isNot(contains('target !== \'_blank\'')));
   });
 
-  test('image navigations are distinguished from the issue page', () {
+  test('only blob and data image windows count as original navigations', () {
     const issue = 'file:///tmp/issue.html';
     expect(isOriginalImageNavigation(issue, issueUrl: issue), isFalse);
     expect(
@@ -26,13 +28,25 @@ void main() {
       isTrue,
     );
     expect(
-      isOriginalImageNavigation('file:///tmp/photo.jpg', issueUrl: issue),
+      isOriginalImageNavigation('blob:https://example.test/1', issueUrl: issue),
       isTrue,
     );
     expect(
-      isOriginalImageNavigation('https://example.test/photo.png', issueUrl: issue),
-      isTrue,
+      isOriginalImageNavigation('file:///tmp/photo.jpg', issueUrl: issue),
+      isFalse,
     );
+    expect(
+      isOriginalImageNavigation('https://example.test/photo.png', issueUrl: issue),
+      isFalse,
+    );
+  });
+
+  test('lightbox back results are recognized', () {
+    expect(lightboxBackHandled(true), isTrue);
+    expect(lightboxBackHandled('true'), isTrue);
+    expect(lightboxBackHandled(false), isFalse);
+    expect(lightboxBackHandled('false'), isFalse);
+    expect(hotlineLightboxBackScript(fromEscape: true), contains('true'));
   });
 
   test('bridge messages yield the image source', () {
