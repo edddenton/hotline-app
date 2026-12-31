@@ -28,12 +28,10 @@ class _ReaderPageState extends State<ReaderPage> {
   WebViewController? _androidController;
   WebviewController? _windowsController;
   StreamSubscription<dynamic>? _windowsMessages;
-  StreamSubscription<HistoryChanged>? _windowsHistory;
   StreamSubscription<String>? _windowsUrls;
   String? _error;
   bool _ready = false;
   bool _openingOriginal = false;
-  bool _windowsCanGoBack = false;
 
   String get _issueUrl => Uri.file(widget.file.path).toString();
 
@@ -54,15 +52,11 @@ class _ReaderPageState extends State<ReaderPage> {
           hotlineOriginalImageBridge,
         );
         _windowsMessages = controller.webMessage.listen(_onBridgeMessage);
-        _windowsHistory = controller.historyChanged.listen((history) {
-          _windowsCanGoBack = history.canGoBack;
-        });
         _windowsUrls = controller.url.listen(_onPossibleImageNavigation);
         _windowsController = controller;
         await controller.loadUrl(_issueUrl);
         if (!mounted) {
           await _windowsMessages?.cancel();
-          await _windowsHistory?.cancel();
           await _windowsUrls?.cancel();
           await controller.dispose();
           return;
@@ -136,9 +130,7 @@ class _ReaderPageState extends State<ReaderPage> {
 
   Future<void> _recoverFromImageNavigation(String url) async {
     if (Platform.isWindows) {
-      if (_windowsCanGoBack) {
-        await _windowsController?.goBack();
-      }
+      await _windowsController?.goBack();
     } else {
       final controller = _androidController;
       if (controller != null && await controller.canGoBack()) {
@@ -186,28 +178,33 @@ class _ReaderPageState extends State<ReaderPage> {
     }
   }
 
-  Future<void> _handleBack() async {
-    if (Platform.isWindows) {
-      if (_windowsCanGoBack) {
-        await _windowsController?.goBack();
-        return;
-      }
-    } else {
-      final controller = _androidController;
-      if (controller != null && await controller.canGoBack()) {
-        await controller.goBack();
-        return;
-      }
+  Future<void> _handleBack({bool fromEscape = false}) async {
+    if (await _closeLightboxIfOpen(fromEscape: fromEscape)) {
+      return;
     }
     if (mounted) {
       Navigator.of(context).pop();
     }
   }
 
+  Future<bool> _closeLightboxIfOpen({required bool fromEscape}) async {
+    final script = hotlineLightboxBackScript(fromEscape: fromEscape);
+    try {
+      final Object? result;
+      if (Platform.isWindows) {
+        result = await _windowsController?.executeScript(script);
+      } else {
+        result = await _androidController?.runJavaScriptReturningResult(script);
+      }
+      return lightboxBackHandled(result);
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   void dispose() {
     _windowsMessages?.cancel();
-    _windowsHistory?.cancel();
     _windowsUrls?.cancel();
     _windowsController?.dispose();
     super.dispose();
@@ -218,7 +215,7 @@ class _ReaderPageState extends State<ReaderPage> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () {
-          unawaited(_handleBack());
+          unawaited(_handleBack(fromEscape: true));
         },
       },
       child: Focus(

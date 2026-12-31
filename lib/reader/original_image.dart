@@ -5,12 +5,13 @@ import 'dart:typed_data';
 /// JavaScript injected into the issue WebView.
 ///
 /// The magazine HTML stays unchanged for a normal browser. Inside the app this
-/// catches Open original, `window.open`, and `target=_blank` image links, then
-/// sends the image to Flutter.
+/// catches only the lightbox Open original link, and a new-window request for a
+/// blob or data image. Lightbox buttons are left alone.
 const hotlineOriginalImageBridge = r'''
 (function () {
   if (window.__hotlineOriginalBridge) return;
   window.__hotlineOriginalBridge = true;
+  window.__hotlineEscapeClosedLightbox = false;
 
   function post(src) {
     if (!src) return;
@@ -35,79 +36,91 @@ const hotlineOriginalImageBridge = r'''
     post(src);
   }
 
-  function labelOf(node) {
-    if (!node) return '';
-    var text = node.innerText || node.textContent || '';
-    var aria = node.getAttribute ? (node.getAttribute('aria-label') || '') : '';
-    return (text + ' ' + aria).toLowerCase();
+  function originalLink(node) {
+    while (node && node !== document) {
+      if (node.classList && node.classList.contains('lb-original')) return node;
+      node = node.parentElement;
+    }
+    return null;
   }
 
-  function originalFrom(node) {
-    var current = node;
-    while (current && current !== document) {
-      var href = current.href || (current.getAttribute && (current.getAttribute('href') || current.getAttribute('data-src') || current.getAttribute('data-original')));
-      if (href) return href;
-      if (labelOf(current).indexOf('open original') !== -1) break;
-      current = current.parentElement;
-    }
-    var images = document.querySelectorAll('img');
-    var best = null;
-    var bestArea = 0;
-    for (var i = 0; i < images.length; i++) {
-      var image = images[i];
-      var area = (image.naturalWidth || image.width || 0) * (image.naturalHeight || image.height || 0);
-      if (area >= bestArea && (image.currentSrc || image.src)) {
-        best = image;
-        bestArea = area;
-      }
-    }
-    return best ? (best.currentSrc || best.src) : '';
+  function originalSrc(link) {
+    var href = link.href || link.getAttribute('href') || '';
+    if (href) return href;
+    var image = document.querySelector('#hl-lightbox img');
+    return image ? (image.currentSrc || image.src || '') : '';
   }
+
+  function lightboxOpen() {
+    var box = document.getElementById('hl-lightbox');
+    return !!(box && !box.classList.contains('lb-closed'));
+  }
+
+  document.addEventListener('click', function (event) {
+    var link = originalLink(event.target);
+    if (!link) return;
+    event.preventDefault();
+    event.stopPropagation();
+    send(originalSrc(link));
+  }, true);
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' && event.key !== 'Esc') return;
+    if (lightboxOpen()) window.__hotlineEscapeClosedLightbox = true;
+  }, true);
+
+  window.hotlineHandleAppBack = function (fromEscape) {
+    if (fromEscape && window.__hotlineEscapeClosedLightbox) {
+      window.__hotlineEscapeClosedLightbox = false;
+      return true;
+    }
+    window.__hotlineEscapeClosedLightbox = false;
+    if (!lightboxOpen()) return false;
+    var close = document.querySelector('#hl-lightbox .lb-close');
+    if (close) {
+      close.click();
+    } else {
+      document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    }
+    return true;
+  };
 
   var nativeOpen = window.open;
   window.open = function (url) {
-    if (url) {
-      send(url);
+    var value = url ? String(url) : '';
+    if (value.indexOf('blob:') === 0 || value.indexOf('data:image') === 0) {
+      send(value);
       return null;
     }
     return nativeOpen.apply(window, arguments);
   };
-
-  document.addEventListener('click', function (event) {
-    var node = event.target;
-    var openOriginal = false;
-    var link = null;
-    while (node && node !== document) {
-      if (!link && node.tagName === 'A') link = node;
-      if (labelOf(node).indexOf('open original') !== -1) openOriginal = true;
-      node = node.parentElement;
-    }
-    var href = link ? (link.href || link.getAttribute('href') || '') : '';
-    var target = link ? String(link.getAttribute('target') || '').toLowerCase() : '';
-    var imageLink = href.indexOf('data:image') === 0 || href.indexOf('blob:') === 0;
-    if (!openOriginal && target !== '_blank' && !imageLink) return;
-    event.preventDefault();
-    event.stopPropagation();
-    send(href || originalFrom(event.target));
-  }, true);
 })();
 ''';
 
-/// Whether a WebView navigation is the original image rather than the issue.
+/// Script the reader runs when the app Back control is used.
+String hotlineLightboxBackScript({required bool fromEscape}) {
+  return 'window.hotlineHandleAppBack(${fromEscape ? 'true' : 'false'})';
+}
+
+/// Whether a JavaScript back result means the lightbox consumed Back.
+bool lightboxBackHandled(Object? result) {
+  if (result == true) {
+    return true;
+  }
+  if (result is String) {
+    final trimmed = result.trim().toLowerCase();
+    return trimmed == 'true' || trimmed == '"true"';
+  }
+  return false;
+}
+
+/// Whether a WebView navigation is an original-image window rather than the issue.
 bool isOriginalImageNavigation(String url, {required String issueUrl}) {
   if (url.isEmpty || url == issueUrl || url.startsWith('$issueUrl#')) {
     return false;
   }
   final lower = url.toLowerCase();
-  if (lower.startsWith('data:image') || lower.startsWith('blob:')) {
-    return true;
-  }
-  final path = Uri.tryParse(url)?.path.toLowerCase() ?? lower;
-  return path.endsWith('.jpg') ||
-      path.endsWith('.jpeg') ||
-      path.endsWith('.png') ||
-      path.endsWith('.webp') ||
-      path.endsWith('.gif');
+  return lower.startsWith('data:image') || lower.startsWith('blob:');
 }
 
 /// Reads the image source out of a WebView bridge message.
