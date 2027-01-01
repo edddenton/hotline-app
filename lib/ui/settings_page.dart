@@ -4,6 +4,7 @@ import '../app_version.dart';
 import '../library/issue_cache.dart';
 import '../library/library_service.dart';
 import '../settings/app_settings.dart';
+import '../theme/call_log_background.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -72,7 +73,8 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final settings = _settings;
     final usage = _usage;
-    return Scaffold(
+    return CallLogBackground(
+      child: Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: settings == null || usage == null
           ? const Center(child: CircularProgressIndicator())
@@ -135,6 +137,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ],
             ),
+    ),
     );
   }
 }

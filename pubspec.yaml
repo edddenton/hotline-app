@@ -1,7 +1,7 @@
 name: hotline
 description: Private personal photo-magazine viewer for MEGA-hosted Hotline issues.
 publish_to: 'none'
-version: 0.5.8+25
+version: 0.6.0+26
 
 environment:
   sdk: ^3.14.4
@@ -28,3 +28,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/hotline/hiatus-glyphs.json
+    - assets/hotline/grain.png
+  fonts:
+    - family: Michroma
+      fonts:
+        - asset: assets/fonts/Michroma-Regular.ttf
+    - family: Inter Tight
+      fonts:
+        - asset: assets/fonts/InterTight-Variable.ttf

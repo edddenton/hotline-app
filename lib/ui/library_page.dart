@@ -11,6 +11,9 @@ import '../updates/update_checker.dart';
 import 'diagnostics.dart';
 import 'reader_page.dart';
 import 'settings_page.dart';
+import '../theme/call_log_background.dart';
+import '../theme/hiatus_text.dart';
+import '../theme/hotline_theme.dart';
 import 'update_dialog.dart';
 
 class LibraryPage extends StatefulWidget {
@@ -289,9 +292,10 @@ class _LibraryPageState extends State<LibraryPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CallLogBackground(
+      child: Scaffold(
       appBar: AppBar(
-        title: const Text('Hotline'),
+        title: const HotlineLogo(height: 26),
         actions: [
           IconButton(
             tooltip: 'Refresh',
@@ -386,6 +390,7 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
         ],
       ),
+    ),
     );
   }
 
@@ -435,9 +440,12 @@ class _LibraryPageState extends State<LibraryPage> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                year.isEmpty ? 'Issues' : year,
-                style: Theme.of(context).textTheme.titleLarge,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: HiatusText(
+                  year.isEmpty ? 'Issues' : year,
+                  height: 26,
+                ),
               ),
             ),
           ),
@@ -480,8 +488,9 @@ class _LibraryPageState extends State<LibraryPage> {
           Expanded(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xFF1C1C1C),
+                color: HotlineColors.card,
                 borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0x99FF2E93)),
               ),
               child: cover == null
                   ? const Center(

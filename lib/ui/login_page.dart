@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../mega/mega_client.dart';
 import '../mega/mega_models.dart';
+import '../theme/call_log_background.dart';
+import '../theme/hiatus_text.dart';
 import 'diagnostics.dart';
 
 class LoginPage extends StatefulWidget {
@@ -80,7 +82,8 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CallLogBackground(
+      child: Scaffold(
       body: Column(
         children: [
           Expanded(
@@ -93,11 +96,7 @@ class _LoginPageState extends State<LoginPage> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Hotline',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.headlineMedium,
-                      ),
+                      const Center(child: HotlineLogo(height: 48)),
                       const SizedBox(height: 8),
                       const Text(
                         'Sign in with your MEGA account. Credentials stay on this device.',
@@ -169,6 +168,7 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ],
       ),
+    ),
     );
   }
 }
