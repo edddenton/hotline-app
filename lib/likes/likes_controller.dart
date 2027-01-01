@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../mega/mega_client.dart';
-import '../mega/mega_models.dart';
 import 'likes_file.dart';
 
 class LikesController {
@@ -91,22 +90,18 @@ class LikesController {
       return null;
     }
     final name = '$issue.likes.json';
-    MegaNode? newest;
-    for (final node in await client.listFolder('/Hotline/likes/$year')) {
-      if (node.isFile && node.name == name) {
-        if (newest == null || node.createdAt.isAfter(newest.createdAt)) {
-          newest = node;
+    LikesFile? merged;
+    for (final node in await client.filesNamed('/Hotline/likes/$year', name)) {
+      try {
+        final decoded = jsonDecode(await client.downloadTextFile(node));
+        if (decoded is! Map<String, dynamic>) {
+          continue;
         }
-      }
+        final parsed = LikesFile.fromJson(decoded);
+        merged = merged == null ? parsed : mergeLikes(merged, parsed);
+      } catch (_) {}
     }
-    if (newest == null) {
-      return null;
-    }
-    final decoded = jsonDecode(await client.downloadTextFile(newest));
-    if (decoded is Map<String, dynamic>) {
-      return LikesFile.fromJson(decoded);
-    }
-    return null;
+    return merged;
   }
 
   Future<void> _upload(LikesFile likes) {

@@ -45,4 +45,4 @@ The app writes only:
 
 A likes file stores the shown photo IDs and, for each liked or unliked photo, `liked` and a timestamp. When two devices sync, the shown lists are unioned and the newer timestamp wins for each photo.
 
-`settings.json` stores the magazine `title` and an optional splash pointer: `year`, `issue`, and `photoId`. The photo itself stays inside the issue.
+`settings.json` stores the magazine `title`, a `ts` timestamp, and an optional splash pointer: `year`, `issue`, and `photoId`. The photo itself stays inside the issue. If MEGA has more than one file with the same likes or settings name, the app merges them and moves the older copies to the MEGA Rubbish Bin.

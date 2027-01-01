@@ -98,6 +98,9 @@ class _HotlineAppState extends State<HotlineApp> {
         bootError = 'Saved sign-in could not be restored. Sign in again.';
       }
     }
+    if (resumed) {
+      await _prepareSplashForLaunch();
+    }
     if (!mounted) {
       return;
     }
@@ -106,17 +109,37 @@ class _HotlineAppState extends State<HotlineApp> {
       _bootError = bootError;
       _booting = false;
     });
-    if (resumed) {
-      unawaited(_refreshSplash());
+  }
+
+  Future<void> _prepareSplashForLaunch() async {
+    try {
+      await _splash.refreshFromMega();
+    } catch (_) {}
+    var state = await _splash.loadLocal();
+    final pointer = state.pointer;
+    if (state.image == null && pointer != null) {
+      await _cacheSplashFromLibrary(pointer);
+      state = await _splash.loadLocal();
+    }
+    _splashState = state;
+    if (state.image != null) {
+      await Future<void>.delayed(const Duration(milliseconds: 900));
     }
   }
 
-  Future<void> _refreshSplash() async {
+  Future<void> _cacheSplashFromLibrary(SplashPointer pointer) async {
     try {
-      await _splash.refreshFromMega();
-      final state = await _splash.loadLocal();
-      if (mounted) {
-        setState(() => _splashState = state);
+      final snapshot = await _library.load();
+      for (final issue in snapshot.issues) {
+        if (issue.year != pointer.year || issue.baseName != pointer.issue) {
+          continue;
+        }
+        if (!await _library.isIssueCached(issue)) {
+          return;
+        }
+        final file = await _library.openIssue(issue);
+        await _splash.cacheFromIssue(pointer, file);
+        return;
       }
     } catch (_) {}
   }
