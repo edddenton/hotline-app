@@ -3,9 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:wakelock_plus/wakelock_plus.dart';
+
 import 'mega_crypto.dart';
 import 'mega_diagnostics.dart';
 import 'mega_models.dart';
+import 'mega_tree_cache.dart';
 import 'session_store.dart';
 
 typedef MegaApiCall = Future<dynamic> Function(Map<String, dynamic> command);
@@ -80,6 +83,7 @@ class MegaClient {
     SessionStore? sessionStore,
     HttpClient? httpClient,
     MegaApiCall? apiCall,
+    this.treeCache,
     this.userAgent = 'Hotline/0.1',
   }) : _sessionStore = sessionStore ?? SecureSessionStore(),
        _http = httpClient ?? (HttpClient()..connectionTimeout = const Duration(seconds: 4)),
@@ -93,6 +97,7 @@ class MegaClient {
   final SessionStore _sessionStore;
   final HttpClient _http;
   final MegaApiCall? _apiCall;
+  MegaTreeCache? treeCache;
   final String userAgent;
   final MegaDiagnostics diagnostics = MegaDiagnostics();
 
@@ -103,10 +108,17 @@ class MegaClient {
   DateTime? _nodesFetchedAt;
   bool _sessionChecked = false;
   Future<void>? _refreshing;
+  String? _sn;
+  bool _loadedTreeCache = false;
+  int _wakeHolds = 0;
 
   bool get isLoggedIn => _sid != null && _masterKey != null;
 
   String get diagnosticsText => diagnostics.dump();
+
+  void attachTreeCache(MegaTreeCache cache) {
+    treeCache = cache;
+  }
 
   Future<bool> hasSavedSession() async {
     return await _sessionStore.read() != null;
@@ -185,6 +197,9 @@ class MegaClient {
     _nodes = const [];
     _nodesFetchedAt = null;
     _sessionChecked = false;
+    _sn = null;
+    _loadedTreeCache = false;
+    await treeCache?.clear();
     await _sessionStore.clear();
   }
 
@@ -332,6 +347,9 @@ class MegaClient {
     _nodes = const [];
     _nodesFetchedAt = null;
     _sessionChecked = false;
+    _sn = null;
+    _loadedTreeCache = false;
+    await treeCache?.clear();
     await _sessionStore.clear();
   }
 
@@ -366,6 +384,46 @@ class MegaClient {
       await _api({'a': 'ug'}, step: 'user data');
       _sessionChecked = true;
     }
+    if (!_loadedTreeCache && _nodes.isEmpty) {
+      _loadedTreeCache = true;
+      final cached = await treeCache?.load();
+      if (cached != null) {
+        _nodes = cached.nodes;
+        _sn = cached.sn;
+        diagnostics.add('fetch nodes loaded cache nodes=${_nodes.length}');
+      }
+    }
+    if (_nodes.isNotEmpty && _sn != null && _sn!.isNotEmpty) {
+      final updated = await _applyScDelta();
+      if (updated) {
+        return;
+      }
+      diagnostics.add('fetch nodes delta failed, falling back to full tree');
+    }
+    await _fetchFullTree();
+  }
+
+  Future<void> _fetchFullTree() async {
+    Object? lastError;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        await _fetchFullTreeOnce();
+        return;
+      } catch (error) {
+        lastError = error;
+        if (!isTransientNetworkError(error) || attempt == 2) {
+          rethrow;
+        }
+        diagnostics.add(
+          'fetch nodes retry=${attempt + 1} error=${redactMegaSecrets(error.toString())}',
+        );
+        await Future<void>.delayed(Duration(milliseconds: 400 * (1 << attempt)));
+      }
+    }
+    throw lastError!;
+  }
+
+  Future<void> _fetchFullTreeOnce() async {
     final response = await _api(buildFetchNodesRequest(), step: 'fetch nodes');
     if (response is! Map || response['f'] is! List) {
       throw MegaException(
@@ -387,10 +445,143 @@ class MegaClient {
     }
     _nodes = parsed;
     _nodesFetchedAt = DateTime.now();
+    final sn = response['sn'];
+    if (sn is String && sn.isNotEmpty) {
+      _sn = sn;
+      await treeCache?.save(sn, parsed);
+    }
     final trash = parsed
         .where((node) => node.kind == MegaNodeKind.trash)
         .length;
     diagnostics.add('fetch nodes parsed=${parsed.length} rubbishNodes=$trash');
+  }
+
+  Future<bool> _applyScDelta() async {
+    final sn = _sn;
+    if (sn == null || sn.isEmpty) {
+      return false;
+    }
+    try {
+      for (var round = 0; round < 8; round++) {
+        final response = await _sc(sn: _sn!);
+        if (response is int || response is! Map) {
+          return false;
+        }
+        if (response['w'] is String) {
+          _nodesFetchedAt = DateTime.now();
+          diagnostics.add('fetch nodes delta current nodes=${_nodes.length}');
+          return true;
+        }
+        final packets = response['a'];
+        if (packets is List && packets.isNotEmpty) {
+          _nodes = applyMegaActionPackets(
+            _nodes,
+            packets,
+            _parseNode,
+            _updateNodeFromPacket,
+          );
+        }
+        final next = response['sn'];
+        if (next is String && next.isNotEmpty) {
+          _sn = next;
+        }
+        await treeCache?.save(_sn ?? sn, _nodes);
+        if (response['ir'] != 1) {
+          _nodesFetchedAt = DateTime.now();
+          diagnostics.add(
+            'fetch nodes delta packets=${packets is List ? packets.length : 0} nodes=${_nodes.length}',
+          );
+          return _sn != null;
+        }
+      }
+      return false;
+    } catch (error) {
+      diagnostics.add(
+        'fetch nodes delta error=${redactMegaSecrets(error.toString())}',
+      );
+      return false;
+    }
+  }
+
+  Future<dynamic> _sc({required String sn}) async {
+    if (_apiCall != null) {
+      return _api({'a': 'sc', 'sn': sn}, step: 'action packets');
+    }
+    final query = <String, String>{'sn': sn};
+    if (_sid != null) {
+      query['sid'] = _sid!;
+    }
+    final uri = Uri.https('g.api.mega.co.nz', '/sc', query);
+    final request = await _http.postUrl(uri);
+    request.headers.set(HttpHeaders.userAgentHeader, userAgent);
+    final response = await request.close();
+    final body = await utf8.decodeStream(response);
+    diagnostics.add(
+      'action packets query=${sortedKeys(query).join(',')} sidLen=${_sid?.length ?? 0} http=${response.statusCode} responseBytes=${body.length}',
+    );
+    if (body.trim().isEmpty) {
+      throw MegaException('MEGA action packets returned an empty response.');
+    }
+    final decoded = jsonDecode(body);
+    if (decoded is int && decoded < 0) {
+      throw _errorForCode(decoded, 'action packets');
+    }
+    return decoded;
+  }
+
+  MegaNode _updateNodeFromPacket(MegaNode current, Map<dynamic, dynamic> packet) {
+    var name = current.name;
+    final attrs = packet['at'];
+    final key = current.fileKey ?? current.folderKey;
+    if (attrs is String && key != null) {
+      try {
+        final keyBytes = Uint8List.fromList(key);
+        final unpacked = current.isFile ? unpackFileKey(keyBytes).aesKey : keyBytes;
+        final decoded = unpackAttributes(
+          decryptAttributes(megaBase64Decode(attrs), unpacked),
+        );
+        final decodedName = decoded?['n'];
+        if (decodedName is String && decodedName.isNotEmpty) {
+          name = decodedName;
+        }
+      } catch (_) {}
+    }
+    return MegaNode(
+      handle: current.handle,
+      parentHandle: packet['p']?.toString() ?? current.parentHandle,
+      kind: current.kind,
+      name: name,
+      size: (packet['s'] as num?)?.toInt() ?? current.size,
+      createdAt: packet['ts'] is num
+          ? DateTime.fromMillisecondsSinceEpoch(
+              (packet['ts'] as num).toInt() * 1000,
+              isUtc: true,
+            )
+          : current.createdAt,
+      fileKey: current.fileKey,
+      folderKey: current.folderKey,
+    );
+  }
+
+  Future<void> holdWakeLock() async {
+    _wakeHolds++;
+    if (_wakeHolds == 1) {
+      try {
+        await WakelockPlus.enable();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> releaseWakeLock() async {
+    if (_wakeHolds == 0) {
+      return;
+    }
+    _wakeHolds--;
+    if (_wakeHolds == 0) {
+      try {
+        await WakelockPlus.disable();
+      } catch (_) {}
+    }
   }
 
   Future<List<MegaNode>> listFolder(String path) async {
@@ -998,6 +1189,25 @@ class MegaClient {
     required String contents,
     bool dedupe = true,
   }) async {
+    await holdWakeLock();
+    try {
+      await _uploadTextFile(
+        folderPath: folderPath,
+        name: name,
+        contents: contents,
+        dedupe: dedupe,
+      );
+    } finally {
+      await releaseWakeLock();
+    }
+  }
+
+  Future<void> _uploadTextFile({
+    required String folderPath,
+    required String name,
+    required String contents,
+    required bool dedupe,
+  }) async {
     _ensureLoggedIn();
     final target = '$folderPath/$name';
     _assertWritableFile(target);
@@ -1078,6 +1288,27 @@ class MegaClient {
     Set<String>? beforeHandles,
     bool refresh = true,
     bool verify = true,
+  }) async {
+    await holdWakeLock();
+    try {
+      await _confirmAndDedupeLocked(
+        folderPath: folderPath,
+        name: name,
+        beforeHandles: beforeHandles,
+        refresh: refresh,
+        verify: verify,
+      );
+    } finally {
+      await releaseWakeLock();
+    }
+  }
+
+  Future<void> _confirmAndDedupeLocked({
+    required String folderPath,
+    required String name,
+    Set<String>? beforeHandles,
+    required bool refresh,
+    required bool verify,
   }) async {
     for (var attempt = 0; attempt < 3; attempt++) {
       try {

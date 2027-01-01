@@ -12,6 +12,7 @@ import 'library/library_service.dart';
 import 'likes/likes_controller.dart';
 import 'splash/splash_store.dart';
 import 'mega/mega_client.dart';
+import 'mega/mega_tree_cache.dart';
 import 'mega/mega_models.dart';
 import 'settings/app_settings.dart';
 import 'ui/diagnostics.dart';
@@ -85,6 +86,9 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
       return;
     }
     final support = await getApplicationSupportDirectory();
+    _client.attachTreeCache(
+      MegaTreeCache(Directory('${support.path}/hotline-tree')),
+    );
     _library = LibraryService(
       client: _client,
       settingsStore: SettingsStore(File('${support.path}/hotline-settings.json')),
@@ -153,7 +157,7 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
   }
 
   Future<void> _holdSplashUntilStartupSync() async {
-    final cap = Future<void>.delayed(const Duration(seconds: 20));
+    final cap = Future<void>.delayed(const Duration(seconds: 45));
     final sync = _resumeInBackground();
     await Future.any<void>([sync, cap]);
     if (mounted && _splashVisible) {
@@ -167,6 +171,7 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
       return;
     }
     _syncInFlight = true;
+    await _client.holdWakeLock();
     final watch = Stopwatch()..start();
     try {
       if (_splashVisible) {
@@ -194,6 +199,7 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
         setState(() => _splashStatus = 'Offline, showing saved issues');
       }
     } finally {
+      await _client.releaseWakeLock();
       _syncInFlight = false;
       if (_resumeSync && !_startupSyncDone && _signedIn) {
         _resumeSync = false;
@@ -205,12 +211,14 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
   Future<void> _prepareSplashForLaunch() async {
     final watch = Stopwatch()..start();
     var syncOk = true;
+    _setSplashStatus('Syncing with Mega…');
     try {
       await _splash.refreshFromMega();
     } catch (error) {
       syncOk = false;
       debugPrint('Hotline startup: settings sync failed: $error');
     }
+    _setSplashStatus('Syncing likes…');
     try {
       await _likes.healDuplicates();
     } catch (error) {
@@ -229,6 +237,12 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
     debugPrint('Hotline startup: splash sync ${watch.elapsedMilliseconds} ms, image=${state.image != null}');
     if (mounted) {
       setState(() => _splashState = state);
+    }
+  }
+
+  void _setSplashStatus(String status) {
+    if (mounted && _splashVisible) {
+      setState(() => _splashStatus = status);
     }
   }
 

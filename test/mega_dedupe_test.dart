@@ -273,7 +273,7 @@ void main() {
       directory: Directory('${temp.path}/likes'),
     );
     await likes.healDuplicates();
-    expect(fetches, greaterThan(0));
+    expect(fetches, 0);
     for (final issue in const ['One', 'Two', 'Three', 'Four']) {
       expect(
         await counting.filesNamed('/Hotline/likes/2027', '$issue.likes.json'),
@@ -351,6 +351,60 @@ void main() {
     expect(mega.rubbishNames().where((item) => item == '$issue.likes.json'), hasLength(2));
   });
 
+  test('a later refresh uses action packets instead of another full tree', () async {
+    await client.refreshNodes(force: true);
+    final fetches = mega.fullFetches;
+    mega.addLikesCopy(
+      year: '2027',
+      name: 'Delta.likes.json',
+      likes: const {},
+    );
+
+    await client.refreshNodes(force: true);
+
+    expect(mega.fullFetches, fetches);
+    expect(
+      await client.filesNamed('/Hotline/likes/2027', 'Delta.likes.json'),
+      hasLength(1),
+    );
+  });
+
+  test('likes downloads are reused when the handle and size are unchanged', () async {
+    const issue = 'Cached';
+    mega.addLikesCopy(
+      year: '2027',
+      name: '$issue.likes.json',
+      likes: {'Studio/Model/Set/01': const PhotoLike(liked: true, ts: 3)},
+    );
+    var downloads = 0;
+    final store = MemorySessionStore();
+    await store.write(
+      MegaSession(
+        sid: 'session',
+        masterKey: megaBase64Encode(mega.masterKey),
+      ),
+    );
+    final counting = MegaClient(
+      sessionStore: store,
+      apiCall: (command) async {
+        if (command['a'] == 'g') {
+          downloads++;
+        }
+        return mega.handle(command);
+      },
+    );
+    expect(await counting.resumeSession(), isTrue);
+    final likes = LikesController(
+      client: counting,
+      directory: Directory('${temp.path}/likes-cache'),
+    );
+    await likes.load(year: '2027', issue: issue, shown: const []);
+    final first = downloads;
+    await likes.load(year: '2027', issue: issue, shown: const []);
+    expect(first, 1);
+    expect(downloads, 1);
+  });
+
   test('an unreadable server copy is not replaced by an empty likes file', () async {
     const issue = 'Issue';
     mega.addLikesCopy(
@@ -390,6 +444,10 @@ class FakeMega {
   var failFetchOnceAfterPut = false;
   var failFetchesAfterPut = 0;
   var uploadCount = 0;
+  var fullFetches = 0;
+  var sn = 'sn0';
+  var snIndex = 0;
+  final packets = <_Packet>[];
   var _next = 1;
   HttpServer? _server;
   final _uploads = <String, Uint8List>{};
@@ -446,13 +504,25 @@ class FakeMega {
       case 'ug':
         return {'u': 'abcdefghijk'};
       case 'f':
+        fullFetches++;
         if (failFetchesAfterPut > 0) {
           failFetchesAfterPut--;
           throw const HttpException(
             'Software caused connection abort',
           );
         }
-        return {'f': nodes.map(_encodeNode).toList()};
+        return {'f': nodes.map(_encodeNode).toList(), 'sn': sn};
+      case 'sc':
+        final since = command['sn'];
+        final start = _snIndex(since is String ? since : sn);
+        final fresh = packets.where((packet) => packet.index > start).toList();
+        if (fresh.isEmpty) {
+          return {'w': 'https://example.invalid/wait', 'sn': sn};
+        }
+        return {
+          'a': [for (final packet in fresh) packet.body],
+          'sn': sn,
+        };
       case 'u':
         uploadCount++;
         final token = 'up${_next++}';
@@ -490,6 +560,12 @@ class FakeMega {
           );
           nodes.add(node);
           created.add({'h': node.handle});
+          _record({
+            'a': 't',
+            't': {
+              'f': [_encodeNode(node)],
+            },
+          });
         }
         if (failFetchOnceAfterPut) {
           failFetchesAfterPut = 1;
@@ -514,6 +590,13 @@ class FakeMega {
         }
         final node = nodes.firstWhere((item) => item.handle == command['n']);
         node.parent = command['t'] as String;
+        _record({'a': 'd', 'n': node.handle, 'm': 1});
+        _record({
+          'a': 't',
+          't': {
+            'f': [_encodeNode(node)],
+          },
+        });
         return 0;
       case 'd':
         deletedHandles.add(command['n'] as String);
@@ -592,7 +675,26 @@ class FakeMega {
       bytes: ctrCrypt(aesKey, nonce, Uint8List.fromList(plain)),
     );
     nodes.add(node);
+    _record({
+      'a': 't',
+      't': {
+        'f': [_encodeNode(node)],
+      },
+    });
     return node;
+  }
+
+  int _snIndex(String value) {
+    if (value == 'sn0') {
+      return 0;
+    }
+    return int.tryParse(value.replaceFirst('sn', '')) ?? snIndex;
+  }
+
+  void _record(Map<String, Object?> body) {
+    snIndex++;
+    sn = 'sn$snIndex';
+    packets.add(_Packet(index: snIndex, sn: sn, body: body));
   }
 
   Map<String, Object?> _encodeNode(_FakeNode node) {
@@ -615,6 +717,14 @@ class FakeMega {
     }
     return encoded;
   }
+}
+
+class _Packet {
+  _Packet({required this.index, required this.sn, required this.body});
+
+  final int index;
+  final String sn;
+  final Map<String, Object?> body;
 }
 
 class _FakeNode {

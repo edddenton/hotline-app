@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../mega/mega_client.dart';
 import '../mega/mega_diagnostics.dart';
+import '../mega/mega_models.dart';
 import 'likes_file.dart';
 
 class LikesController {
@@ -192,6 +193,22 @@ class LikesController {
     return true;
   }
 
+  Future<String> _downloadLikes(MegaNode node) async {
+    final cache = File(
+      '${directory.path}/remote-cache/${node.handle}-${node.size}.json',
+    );
+    if (await cache.exists()) {
+      client.diagnostics.add(
+        'likes cache hit handle=${node.handle} size=${node.size}',
+      );
+      return cache.readAsString();
+    }
+    final text = await client.downloadTextFile(node);
+    await cache.parent.create(recursive: true);
+    await cache.writeAsString(text, flush: true);
+    return text;
+  }
+
   Future<LikesFile?> _readLocal(String year, String issue) async {
     final file = _localFile(year, issue);
     if (!await file.exists()) {
@@ -240,7 +257,7 @@ class LikesController {
     var unread = 0;
     for (final node in copies) {
       try {
-        final decoded = jsonDecode(await client.downloadTextFile(node));
+        final decoded = jsonDecode(await _downloadLikes(node));
         final map = jsonMap(decoded);
         if (map == null) {
           unread++;
