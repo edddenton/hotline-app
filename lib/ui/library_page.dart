@@ -64,6 +64,7 @@ class _LibraryPageState extends State<LibraryPage> {
         _loading = false;
       });
       _scheduleOfflineRetry();
+      unawaited(_followSplash(snapshot));
       return;
     } on MegaException catch (error) {
       if (!mounted) {
@@ -188,6 +189,23 @@ class _LibraryPageState extends State<LibraryPage> {
         });
       }
     }
+  }
+
+  Future<void> _followSplash(LibrarySnapshot snapshot) async {
+    try {
+      final state = await widget.splash.loadLocal();
+      final pointer = state.pointer;
+      if (pointer == null || state.image != null) {
+        return;
+      }
+      for (final issue in snapshot.issues) {
+        if (issue.year == pointer.year && issue.baseName == pointer.issue) {
+          final file = await widget.library.openIssue(issue);
+          await widget.splash.cacheFromIssue(pointer, file);
+          return;
+        }
+      }
+    } catch (_) {}
   }
 
   void _scheduleOfflineRetry() {

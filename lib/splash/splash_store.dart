@@ -122,6 +122,15 @@ class SplashStore {
     }
   }
 
+  Future<void> cacheFromIssue(SplashPointer pointer, File issueFile) async {
+    final bytes = await extractPhoto(issueFile, pointer.photoId);
+    if (bytes == null) {
+      return;
+    }
+    await directory.create(recursive: true);
+    await _imageFile.writeAsBytes(bytes, flush: true);
+  }
+
   Future<void> clearSplash() async {
     final current = await loadLocal();
     if (await _imageFile.exists()) {
