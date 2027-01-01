@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'issue_matcher.dart';
+import 'issue_sort.dart';
 
 /// Last successful library listing, used when MEGA cannot be reached.
 class LibraryCatalog {
@@ -55,7 +56,10 @@ class LibraryCatalog {
         issues.add(
           MagazineIssue(
             baseName: raw['baseName'] as String? ?? issue.name,
-            title: raw['title'] as String? ?? issue.name,
+            title: libraryLabel(
+              baseName: raw['baseName'] as String? ?? issue.name,
+              title: raw['title'] as String?,
+            ),
             year: raw['year'] as String? ?? '',
             sortDate:
                 DateTime.tryParse(raw['sortDate'] as String? ?? '') ??

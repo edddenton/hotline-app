@@ -221,10 +221,11 @@ def fmt_dates(cfg):
     return long, mono
 
 
-def write_issue_meta(destination, *, date, title, studio, model, set_name, callback, photo_count):
+def write_issue_meta(destination, *, date, title, magazine, studio, model, set_name, callback, photo_count):
     payload = {
         "date": date,
         "title": title,
+        "magazine": magazine,
         "studio": studio,
         "model": model,
         "set": set_name,
@@ -410,7 +411,8 @@ def main(argv=None):
     photo_count = 1 + sum(len(b["photos"]) for b in final_blocks)
     meta_args = dict(
         date=issue_date,
-        title=str(issue.get("title") or title),
+        title=f"{model} - {set_name}",
+        magazine=str(issue.get("title") or title),
         studio=studio,
         model=model,
         set_name=set_name,

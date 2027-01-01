@@ -18,7 +18,7 @@ python3 make_issue.py --photos /path/to/photos --out /path/to/out --config issue
 
 Upload all three to `/Hotline/issues/<year>/`. If you rename them, keep the same base name, for example `Issue.html`, `Issue.cover.jpg`, and `Issue.meta.json`.
 
-The sidecar is a small JSON file the app reads without downloading the issue. It contains `date` (`YYYY-MM-DD`), `title`, `studio`, `model`, `set`, `callback`, and `photoCount`. The library sorts and labels each issue by that date. The year folder still decides the section. If the sidecar is missing, the app uses a date in the filename when there is one, otherwise the MEGA upload time.
+The sidecar is a small JSON file the app reads without downloading the issue. It contains `date` (`YYYY-MM-DD`), `title` (`<Model> - <Set Title>`), `magazine`, `studio`, `model`, `set`, `callback`, and `photoCount`. The library sorts each issue by that date and labels it with `title`. If `title` is missing, empty, or exactly `Hotline`, the app uses the file base name. The year folder still decides the section. If the sidecar is missing, the app uses a date in the filename when there is one, otherwise the MEGA upload time.
 
 ## Config
 
