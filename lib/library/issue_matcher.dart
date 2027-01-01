@@ -1,13 +1,17 @@
+import 'issue_sort.dart';
+
 class RemoteFile {
   const RemoteFile({
     required this.handle,
     required this.name,
     required this.size,
+    this.createdAt,
   });
 
   final String handle;
   final String name;
   final int size;
+  final DateTime? createdAt;
 }
 
 class MagazineIssue {
@@ -15,6 +19,8 @@ class MagazineIssue {
     required this.baseName,
     required this.title,
     required this.issue,
+    required this.year,
+    required this.sortDate,
     this.cover,
   });
 
@@ -22,10 +28,15 @@ class MagazineIssue {
   final String title;
   final RemoteFile issue;
   final RemoteFile? cover;
+  final String year;
+  final DateTime sortDate;
 }
 
 /// Pair `Name.html` with `Name.cover.jpg` by shared base name.
-List<MagazineIssue> matchIssues(Iterable<RemoteFile> files) {
+List<MagazineIssue> matchIssues(
+  Iterable<RemoteFile> files, {
+  String year = '',
+}) {
   final issues = <String, RemoteFile>{};
   final covers = <String, RemoteFile>{};
 
@@ -41,14 +52,35 @@ List<MagazineIssue> matchIssues(Iterable<RemoteFile> files) {
   }
 
   final matched = issues.entries.map((entry) {
+    final fileDate =
+        entry.value.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
     return MagazineIssue(
       baseName: entry.key,
       title: entry.key,
       issue: entry.value,
       cover: covers[entry.key],
+      year: year,
+      sortDate: issueSortDate(name: entry.key, fileDate: fileDate),
     );
   }).toList();
 
-  matched.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+  matched.sort(compareIssues);
   return matched;
+}
+
+int compareIssues(MagazineIssue left, MagazineIssue right) {
+  final yearOrder = compareYearNames(left.year, right.year);
+  if (yearOrder != 0) {
+    return yearOrder;
+  }
+  final dateOrder = right.sortDate.compareTo(left.sortDate);
+  if (dateOrder != 0) {
+    return dateOrder;
+  }
+  return left.title.toLowerCase().compareTo(right.title.toLowerCase());
+}
+
+List<String> sortedYearNames(Iterable<String> years) {
+  final sorted = years.toList()..sort(compareYearNames);
+  return sorted;
 }

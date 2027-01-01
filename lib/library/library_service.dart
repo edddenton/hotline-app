@@ -4,29 +4,47 @@ import 'package:path_provider/path_provider.dart';
 
 import '../mega/mega_client.dart';
 import '../mega/mega_models.dart';
+import '../settings/app_settings.dart';
 import 'issue_cache.dart';
 import 'issue_matcher.dart';
+import 'library_catalog.dart';
 
 class LibrarySnapshot {
   LibrarySnapshot({
     required this.issues,
     required this.covers,
     required this.cachedHandles,
+    this.offline = false,
   });
 
   final List<MagazineIssue> issues;
   final Map<String, File> covers;
   final Set<String> cachedHandles;
+  final bool offline;
+
+  List<String> get years {
+    final seen = <String>{};
+    final years = <String>[];
+    for (final issue in issues) {
+      if (seen.add(issue.year)) {
+        years.add(issue.year);
+      }
+    }
+    return years;
+  }
 }
 
 class LibraryService {
   LibraryService({
     required this.client,
+    required this.settingsStore,
     this._cache,
   });
 
   final MegaClient client;
+  final SettingsStore settingsStore;
   IssueCache? _cache;
+  LibraryCatalog? _catalog;
 
   Future<IssueCache> cacheStore() async {
     if (_cache != null) {
@@ -36,25 +54,78 @@ class LibraryService {
     final store = IssueCache(Directory('${support.path}/hotline-cache'));
     await store.ensureReady();
     _cache = store;
+    _catalog = LibraryCatalog(File('${support.path}/hotline-cache/library.json'));
     return store;
   }
 
+  Future<LibraryCatalog> catalog() async {
+    await cacheStore();
+    return _catalog!;
+  }
+
+  Future<AppSettings> settings() => settingsStore.load();
+
+  Future<void> enforceCachePolicy() async {
+    final store = await cacheStore();
+    final settings = await settingsStore.load();
+    await store.enforcePolicy(maxBytes: settings.cacheCapBytes);
+  }
+
   Future<LibrarySnapshot> load({bool refresh = false}) async {
-    if (refresh || !client.isLoggedIn) {
-      await client.refreshNodes();
+    try {
+      if (refresh || !client.isLoggedIn) {
+        await client.refreshNodes();
+      }
+      final snapshot = await _loadRemote();
+      await (await catalog()).save(snapshot.issues);
+      await enforceCachePolicy();
+      return snapshot;
+    } catch (error) {
+      final offline = await _loadOffline();
+      if (offline != null) {
+        return offline;
+      }
+      rethrow;
     }
-    final nodes = await client.listFolder(MegaClient.issuesPath);
-    final files = nodes
-        .where((node) => node.isFile && node.name.isNotEmpty)
-        .map(
-          (node) => RemoteFile(
-            handle: node.handle,
-            name: node.name,
-            size: node.size,
-          ),
-        )
-        .toList();
-    final issues = matchIssues(files);
+  }
+
+  Future<LibrarySnapshot> _loadRemote() async {
+    final yearNodes = await client.listFolder(MegaClient.issuesRoot);
+    final years = sortedYearNames(
+      yearNodes.where((node) => node.isFolder && node.name.isNotEmpty).map((node) => node.name),
+    );
+    final issues = <MagazineIssue>[];
+    for (final year in years) {
+      final nodes = await client.listFolder('${MegaClient.issuesRoot}/$year');
+      final files = nodes
+          .where((node) => node.isFile && node.name.isNotEmpty)
+          .map(
+            (node) => RemoteFile(
+              handle: node.handle,
+              name: node.name,
+              size: node.size,
+              createdAt: node.createdAt,
+            ),
+          );
+      issues.addAll(matchIssues(files, year: year));
+    }
+    issues.sort(compareIssues);
+    return _snapshotFor(issues, offline: false);
+  }
+
+  Future<LibrarySnapshot?> _loadOffline() async {
+    final issues = await (await catalog()).load();
+    if (issues.isEmpty) {
+      return null;
+    }
+    return _snapshotFor(issues, offline: true, downloadMissingCovers: false);
+  }
+
+  Future<LibrarySnapshot> _snapshotFor(
+    List<MagazineIssue> issues, {
+    required bool offline,
+    bool downloadMissingCovers = true,
+  }) async {
     final store = await cacheStore();
     final covers = <String, File>{};
     final cached = <String>{};
@@ -69,7 +140,7 @@ class LibraryService {
         continue;
       }
       var local = await store.lookupCover(cover.handle, cover.size);
-      if (local == null) {
+      if (local == null && downloadMissingCovers) {
         final node = client.nodeByHandle(cover.handle);
         if (node != null) {
           final temp = await store.createTempFile('cover');
@@ -89,12 +160,21 @@ class LibraryService {
         }
       }
       if (local != null) {
-        covers[issue.baseName] = local;
+        covers[_coverKey(issue)] = local;
       }
     }
 
-    return LibrarySnapshot(issues: issues, covers: covers, cachedHandles: cached);
+    return LibrarySnapshot(
+      issues: issues,
+      covers: covers,
+      cachedHandles: cached,
+      offline: offline,
+    );
   }
+
+  String coverKey(MagazineIssue issue) => _coverKey(issue);
+
+  String _coverKey(MagazineIssue issue) => '${issue.year}/${issue.baseName}';
 
   Future<bool> isIssueCached(MagazineIssue issue) async {
     final store = await cacheStore();
@@ -112,6 +192,7 @@ class LibraryService {
     final store = await cacheStore();
     final existing = await store.lookupIssue(issue.issue.handle, issue.issue.size);
     if (existing != null) {
+      await store.markIssueOpened(issue.issue.handle);
       return existing;
     }
     final node = client.nodeByHandle(issue.issue.handle);
@@ -131,6 +212,7 @@ class LibraryService {
         size: issue.issue.size,
         tempFile: temp,
       );
+      await enforceCachePolicy();
       return committed;
     } catch (error) {
       if (await temp.exists()) {
@@ -140,8 +222,16 @@ class LibraryService {
     }
   }
 
-  Future<void> clearLocalData() async {
+  Future<void> clearCache() async {
     final store = await cacheStore();
     await store.clear();
+  }
+
+  Future<void> clearLocalData() async {
+    await clearCache();
+    final catalogFile = (await catalog()).file;
+    if (await catalogFile.exists()) {
+      await catalogFile.delete();
+    }
   }
 }

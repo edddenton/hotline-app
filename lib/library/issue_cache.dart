@@ -7,18 +7,31 @@ class CacheEntry {
     required this.fileName,
     required this.size,
     required this.relativePath,
+    required this.lastOpenedMs,
   });
 
   final String handle;
   final String fileName;
   final int size;
   final String relativePath;
+  final int lastOpenedMs;
+
+  CacheEntry copyWith({int? lastOpenedMs}) {
+    return CacheEntry(
+      handle: handle,
+      fileName: fileName,
+      size: size,
+      relativePath: relativePath,
+      lastOpenedMs: lastOpenedMs ?? this.lastOpenedMs,
+    );
+  }
 
   Map<String, Object> toJson() => {
         'handle': handle,
         'fileName': fileName,
         'size': size,
         'relativePath': relativePath,
+        'lastOpenedMs': lastOpenedMs,
       };
 
   factory CacheEntry.fromJson(Map<String, dynamic> json) {
@@ -27,8 +40,16 @@ class CacheEntry {
       fileName: json['fileName'] as String,
       size: json['size'] as int,
       relativePath: json['relativePath'] as String,
+      lastOpenedMs: (json['lastOpenedMs'] as num?)?.toInt() ?? 0,
     );
   }
+}
+
+class CacheUsage {
+  const CacheUsage({required this.bytes, required this.issueCount});
+
+  final int bytes;
+  final int issueCount;
 }
 
 /// App-private cache for decrypted covers and issues.
@@ -103,6 +124,101 @@ class IssueCache {
     return file;
   }
 
+  Future<void> markIssueOpened(String handle, {DateTime? now}) async {
+    final entries = await _readIndex();
+    final key = issueKey(handle);
+    final entry = entries[key];
+    if (entry == null) {
+      return;
+    }
+    entries[key] = entry.copyWith(
+      lastOpenedMs: (now ?? DateTime.now()).millisecondsSinceEpoch,
+    );
+    await _writeIndex(entries);
+  }
+
+  Future<CacheUsage> usage() async {
+    final entries = await _readIndex();
+    var bytes = 0;
+    var issueCount = 0;
+    for (final entry in entries.entries) {
+      final file = File('${root.path}/${entry.value.relativePath}');
+      if (!await file.exists()) {
+        continue;
+      }
+      bytes += await file.length();
+      if (entry.key.startsWith('issue:')) {
+        issueCount += 1;
+      }
+    }
+    return CacheUsage(bytes: bytes, issueCount: issueCount);
+  }
+
+  /// Drops issues last opened more than [maxAge] ago, then removes the least
+  /// recently opened issues until the cache is within [maxBytes].
+  Future<void> enforcePolicy({
+    required int maxBytes,
+    Duration maxAge = const Duration(days: 7),
+    DateTime? now,
+  }) async {
+    final clock = now ?? DateTime.now();
+    final entries = await _readIndex();
+    final expiredBefore = clock.subtract(maxAge).millisecondsSinceEpoch;
+    final issueKeys = entries.keys.where((key) => key.startsWith('issue:')).toList();
+
+    for (final key in issueKeys) {
+      final entry = entries[key]!;
+      final opened = entry.lastOpenedMs == 0
+          ? clock.millisecondsSinceEpoch
+          : entry.lastOpenedMs;
+      if (opened < expiredBefore) {
+        await _deleteEntry(entries, key);
+      }
+    }
+
+    Future<int> totalBytes() async {
+      var bytes = 0;
+      for (final entry in entries.values) {
+        final file = File('${root.path}/${entry.relativePath}');
+        if (await file.exists()) {
+          bytes += await file.length();
+        }
+      }
+      return bytes;
+    }
+
+    var bytes = await totalBytes();
+    final remaining = entries.entries
+        .where((entry) => entry.key.startsWith('issue:'))
+        .toList()
+      ..sort((left, right) {
+        final leftOpened = left.value.lastOpenedMs;
+        final rightOpened = right.value.lastOpenedMs;
+        return leftOpened.compareTo(rightOpened);
+      });
+    for (final entry in remaining) {
+      if (bytes <= maxBytes) {
+        break;
+      }
+      final file = File('${root.path}/${entry.value.relativePath}');
+      final size = await file.exists() ? await file.length() : 0;
+      await _deleteEntry(entries, entry.key);
+      bytes -= size;
+    }
+    await _writeIndex(entries);
+  }
+
+  Future<void> _deleteEntry(Map<String, CacheEntry> entries, String key) async {
+    final entry = entries.remove(key);
+    if (entry == null) {
+      return;
+    }
+    final file = File('${root.path}/${entry.relativePath}');
+    if (await file.exists()) {
+      await file.delete();
+    }
+  }
+
   Future<File?> lookupCover(String handle, int size) async {
     final entries = await _readIndex();
     final entry = entries[coverKey(handle)];
@@ -174,6 +290,7 @@ class IssueCache {
       fileName: fileName,
       size: size,
       relativePath: relativePath,
+      lastOpenedMs: DateTime.now().millisecondsSinceEpoch,
     );
     await _writeIndex(entries);
     return dest;

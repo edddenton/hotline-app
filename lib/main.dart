@@ -1,14 +1,18 @@
 import 'dart:io';
 
+
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart';
 
+import 'app_version.dart';
 import 'library/library_service.dart';
 import 'mega/mega_client.dart';
+import 'settings/app_settings.dart';
 import 'ui/diagnostics.dart';
 import 'ui/library_page.dart';
 import 'ui/login_page.dart';
+import 'updates/update_checker.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,7 +35,9 @@ class HotlineApp extends StatefulWidget {
 
 class _HotlineAppState extends State<HotlineApp> {
   final _client = MegaClient();
-  late final LibraryService _library = LibraryService(client: _client);
+  late final LibraryService _library;
+  late final UpdateChecker _updates;
+  bool _servicesReady = false;
   bool _booting = true;
   bool _signedIn = false;
   String? _bootError;
@@ -42,7 +48,21 @@ class _HotlineAppState extends State<HotlineApp> {
     _restore();
   }
 
+  Future<void> _prepareServices() async {
+    if (_servicesReady) {
+      return;
+    }
+    final support = await getApplicationSupportDirectory();
+    _library = LibraryService(
+      client: _client,
+      settingsStore: SettingsStore(File('${support.path}/hotline-settings.json')),
+    );
+    _updates = UpdateChecker(currentVersion: HotlineVersion.versionName);
+    _servicesReady = true;
+  }
+
   Future<void> _restore() async {
+    await _prepareServices();
     var resumed = false;
     String? bootError;
     try {
@@ -103,7 +123,11 @@ class _HotlineAppState extends State<HotlineApp> {
               ),
             )
           : _signedIn
-          ? LibraryPage(library: _library, onSignOut: _signOut)
+          ? LibraryPage(
+              library: _library,
+              updateChecker: _updates,
+              onSignOut: _signOut,
+            )
           : LoginPage(
               client: _client,
               bootError: _bootError,

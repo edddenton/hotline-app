@@ -8,12 +8,14 @@ This repository is public. Do not commit MEGA emails, passwords, session tokens,
 
 1. Sign in to MEGA with email and password entered in the app. If the account asks for 2FA, the login screen shows a code field.
 2. Keep the session in platform secure storage so the next launch can resume without typing the password again.
-3. List `/Hotline/issues/2027/` as a dark grid of covers, matching `Name.html` to `Name.cover.jpg`.
+3. List every year folder under `/Hotline/issues/` as a dark grid of covers, newest year first and newest issue first, matching `Name.html` to `Name.cover.jpg`.
 4. Download a tapped issue with a progress indicator, cache it in app-private storage, and open it in a WebView with JavaScript enabled. Open original shows the full-resolution image in an in-app viewer with pinch, zoom, pan, and save.
-5. Sign-in errors name the failing MEGA step, such as prelogin or login, and do not include the email or password.
-6. Show the app version and build on the login screen and the issue library.
-7. Sign out, which clears the saved session and the local cache.
-8. Copy a privacy-safe MEGA diagnostics trace from an error screen, or by long-pressing the version label. The trace records command names, request keys, response shapes, lengths, and error codes. It does not include the email, password, keys, or session id.
+5. Check GitHub Releases for a newer version on launch, at most once a day, and from Settings. A download starts only after a tap. Android hands the APK to the system installer. Windows opens the zip download in the browser.
+6. Keep cached issues for 7 days after they were last opened, with a default 1 GB cap and least-recently-opened eviction. Settings show cache usage, the cap, Clear cache, the app version, Check for updates, and Sign out. Cached issues and the last library listing remain available offline.
+7. Sign-in errors name the failing MEGA step, such as prelogin or login, and do not include the email or password.
+8. Show the app version and build on the login screen and in Settings.
+9. Sign out, which clears the saved session and the local cache.
+10. Copy a privacy-safe MEGA diagnostics trace from an error screen, or by long-pressing the version label. The trace records command names, request keys, response shapes, lengths, and error codes. It does not include the email, password, keys, or session id.
 
 ## MEGA approach
 
@@ -24,7 +26,7 @@ The official MEGA SDK is C++ and has no Flutter plugin. Building it for Android 
 - Flutter 3.50.4 stable
 - Android SDK for APK builds
 - Windows 11 with Visual Studio C++ tools and the WebView2 Runtime for desktop builds
-- A MEGA account that already contains `/Hotline/issues/2027/`
+- A MEGA account that already contains `/Hotline/issues/` with one folder per year
 
 ## Build
 
@@ -61,15 +63,15 @@ flutter analyze
 flutter test
 ```
 
-Unit tests cover cover/issue matching, cache lookup and recovery, and MEGA crypto helpers against known vectors. They do not sign in to MEGA.
+Unit tests cover cover/issue matching, year and issue sorting, cache lookup, eviction, version comparison, and MEGA crypto helpers against known vectors. They do not sign in to MEGA.
 
 ## Release builds
 
 GitHub Actions builds only when a tag matching `v*` is pushed:
 
 ```bash
-git tag v0.2.1
-git push origin v0.2.1
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 The workflow runs analyze/tests, builds the Android APK on Ubuntu and a Windows zip on `windows-latest`, then attaches both files to the GitHub Release for that tag. The Android job requires the release signing secrets listed above.
