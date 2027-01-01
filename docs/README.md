@@ -9,6 +9,7 @@ Start with the guide that matches the job:
 | [OWNERS_GUIDE.md](OWNERS_GUIDE.md) | The owner | What the app does, install, sign-in, library, cache, likes, splash, offline use, Diagnostics |
 | [PUBLISHING_GUIDE.md](PUBLISHING_GUIDE.md) | Anyone building an issue | Kit build, file names, MEGA upload, likes and settings files |
 | [RELEASE_GUIDE.md](RELEASE_GUIDE.md) | Anyone shipping an app update | Version bump, tag, GitHub Actions, checks |
+| [V1_TEST_CHECKLIST.md](V1_TEST_CHECKLIST.md) | The owner | Final 1.0 acceptance checks on the phone and the Windows PC |
 | [KEYS_AND_ACCOUNTS.md](KEYS_AND_ACCOUNTS.md) | The owner | Accounts and secrets the owner must hold. Names only, never values |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Owner or helper | Error messages, Diagnostics, past bugs and fixes |
 | [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md) | A developer | Architecture, MEGA client, file formats, local rebuild |

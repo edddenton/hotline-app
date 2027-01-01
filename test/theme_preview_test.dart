@@ -163,7 +163,7 @@ class _SettingsPreview extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton(onPressed: () {}, child: const Text('Clear cache')),
             const SizedBox(height: 24),
-            const Text('v0.6.1 (build 27)'),
+            const Text('v1.0.0 (build 28)'),
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: () {},

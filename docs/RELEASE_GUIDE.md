@@ -8,24 +8,26 @@ Do not tag a release from an unmerged branch.
 
 Hotline uses a version name and a build number.
 
-- Version name: `0.6.1`
-- Build number: `27`
-- Git tag: `v0.6.1`
+- Version name: `1.0.0`
+- Build number: `28`
+- Git tag: `v1.0.0`
 
-The next release must use a higher build number, and normally a higher version name. Android uses the build number to decide that an APK is newer.
+The next release must use a higher build number, and normally a higher version name. Android uses the build number to decide that an APK is newer. The Windows installer version comes from the tag: the workflow passes the tag without the leading `v` to `windows/hotline.iss` as `MyAppVersion`.
 
 Update both files so they match:
 
-- `pubspec.yaml`: `version: 0.6.1+27`
+- `pubspec.yaml`: `version: 1.0.0+28`
 - `lib/app_version.dart`: `versionName` and `buildNumber`
 
-Also update any test that expects the visible label, currently `v0.6.1 (build 27)`:
+Also update any test that expects the visible label, currently `v1.0.0 (build 28)`:
 
 - `test/version_label_test.dart`
 - `test/mega_diagnostics_test.dart`
 - `test/theme_preview_test.dart`
 
 Update the tag example in the root `README.md`.
+
+Add release notes at `docs/release-notes/<tag>.md`, for example `docs/release-notes/v1.0.0.md`. The publish job reads that file. If it is missing, the release job fails.
 
 ## 2. Check the tree
 
@@ -54,7 +56,9 @@ flutter build apk --release
 flutter build windows --release
 ```
 
-A local APK built without `android/key.properties` is debug-signed. Do not publish that APK. The GitHub release build is the one that uses the release key.
+`flutter build windows --release` only works on Windows. On Linux, the GitHub Windows job is the release build.
+
+A local APK built without `android/key.properties` is debug-signed. Do not publish that APK. The GitHub release build is the one that uses the release key from the Actions secrets. After that build, the certificate SHA-256 must stay `b52c90a1d6fc8ae3f7b91230f680b2db3a86b6e619e49195cb40068bb04045a6`, so the new APK can upgrade an existing v0.6.1 install in place.
 
 ## 3. Merge, then tag
 
@@ -69,11 +73,11 @@ git pull origin main
 3. Create and push the tag:
 
 ```bash
-git tag v0.6.1
-git push origin v0.6.1
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
-Use the real new tag, not `v0.6.1`, when cutting a later release.
+Use the real new tag, not an older example tag.
 
 Pushing a tag that starts with `v` starts `.github/workflows/release.yml`. A normal push to `main` does not build a release.
 
@@ -84,7 +88,7 @@ The workflow has four jobs.
 1. **test** on Ubuntu: `flutter analyze` and `flutter test`.
 2. **android** on Ubuntu: checks that the four signing secrets exist, builds the release APK, verifies the certificate SHA-256, verifies that the Material icon font is inside the APK, then uploads the APK as a workflow artifact.
 3. **windows** on `windows-latest`: builds the Windows app, zips `build/windows/x64/runner/Release/`, builds `hotline-setup.exe`, and uploads both.
-4. **publish**: downloads those artifacts and attaches them to the GitHub Release for the tag.
+4. **publish**: downloads those artifacts and attaches them to the GitHub Release for the tag, using `docs/release-notes/<tag>.md` as the release notes.
 
 The signing secrets, by name only, are:
 

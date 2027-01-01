@@ -10,6 +10,9 @@ void main() {
     expect(isNewerVersion('v0.3.0', '0.2.1'), isTrue);
     expect(isNewerVersion('v0.2.1', '0.2.1'), isFalse);
     expect(compareVersions('v0.10.0', 'v0.9.9'), greaterThan(0));
+    expect(isNewerVersion('v1.0.0', '0.6.1'), isTrue);
+    expect(isNewerVersion('v0.6.1', '1.0.0'), isFalse);
+    expect(compareVersions('1.0.0', 'v1.0.0'), 0);
   });
 
   test('launch update checks run at most once a day', () {

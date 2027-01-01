@@ -144,6 +144,7 @@ jobs:
     needs: [android, windows]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: android-apk
@@ -156,6 +157,8 @@ jobs:
       - name: Attach builds to the GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: ${{ github.ref_name == 'v1.0.0' && 'Hotline 1.0' || github.ref_name }}
+          body_path: docs/release-notes/${{ github.ref_name }}.md
           files: |
             app-release.apk
             hotline-windows.zip
