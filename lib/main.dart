@@ -48,6 +48,7 @@ class _HotlineAppState extends State<HotlineApp> {
   bool _servicesReady = false;
   bool _booting = true;
   bool _signedIn = false;
+  bool _splashVisible = false;
   String? _bootError;
 
   @override
@@ -74,20 +75,39 @@ class _HotlineAppState extends State<HotlineApp> {
       client: _client,
       directory: Directory('${support.path}/hotline-splash'),
     );
+    final splashWatch = Stopwatch()..start();
     _splashState = await _splash.loadLocal();
+    debugPrint(
+      'Hotline startup: local splash ${splashWatch.elapsedMilliseconds} ms, image=${_splashState?.image != null}, pointer=${_splashState?.pointer != null}',
+    );
     _servicesReady = true;
   }
 
   Future<void> _restore() async {
+    final started = Stopwatch()..start();
     await _prepareServices();
+    if (!mounted) {
+      return;
+    }
+    final hadSession = await _client.hasSavedSession();
+    if (hadSession) {
+      setState(() {
+        _signedIn = true;
+        _booting = false;
+        _splashVisible = _splashState?.image != null;
+      });
+      debugPrint('Hotline startup: cached library shown in ${started.elapsedMilliseconds} ms');
+      if (_splashVisible) {
+        unawaited(_hideSplashAfterMinimum());
+      }
+      unawaited(_resumeInBackground());
+      return;
+    }
+
     var resumed = false;
     String? bootError;
     try {
-      final hadSession = await _client.hasSavedSession();
       resumed = await _client.resumeSession();
-      if (hadSession && !resumed) {
-        bootError = 'Saved sign-in could not be restored. Sign in again.';
-      }
     } catch (error) {
       if (isDefinitiveAuthRejection(error)) {
         await _client.discardSession();
@@ -97,9 +117,6 @@ class _HotlineAppState extends State<HotlineApp> {
       } else {
         bootError = 'Saved sign-in could not be restored. Sign in again.';
       }
-    }
-    if (resumed) {
-      await _prepareSplashForLaunch();
     }
     if (!mounted) {
       return;
@@ -111,7 +128,33 @@ class _HotlineAppState extends State<HotlineApp> {
     });
   }
 
+  Future<void> _hideSplashAfterMinimum() async {
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    if (mounted) {
+      setState(() => _splashVisible = false);
+    }
+  }
+
+  Future<void> _resumeInBackground() async {
+    final watch = Stopwatch()..start();
+    try {
+      final resumed = await _client.resumeSession();
+      debugPrint('Hotline startup: MEGA session restore ${watch.elapsedMilliseconds} ms, resumed=$resumed');
+      if (!resumed) {
+        await _signOut();
+        return;
+      }
+      await _prepareSplashForLaunch();
+    } catch (error) {
+      debugPrint('Hotline startup: MEGA session restore failed after ${watch.elapsedMilliseconds} ms');
+      if (isDefinitiveAuthRejection(error)) {
+        await _signOut();
+      }
+    }
+  }
+
   Future<void> _prepareSplashForLaunch() async {
+    final watch = Stopwatch()..start();
     try {
       await _splash.refreshFromMega();
     } catch (_) {}
@@ -121,9 +164,9 @@ class _HotlineAppState extends State<HotlineApp> {
       await _cacheSplashFromLibrary(pointer);
       state = await _splash.loadLocal();
     }
-    _splashState = state;
-    if (state.image != null) {
-      await Future<void>.delayed(const Duration(milliseconds: 900));
+    debugPrint('Hotline startup: splash sync ${watch.elapsedMilliseconds} ms, image=${state.image != null}');
+    if (mounted) {
+      setState(() => _splashState = state);
     }
   }
 
@@ -167,7 +210,26 @@ class _HotlineAppState extends State<HotlineApp> {
         scaffoldBackgroundColor: const Color(0xFF101010),
         useMaterial3: true,
       ),
-      home: _booting
+      home: _splashVisible && _splashState?.image != null
+          ? Scaffold(
+              body: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.file(_splashState!.image!, fit: BoxFit.cover),
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        _splashState!.title,
+                        style: const TextStyle(fontSize: 28),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : _booting
           ? Scaffold(
               body: Column(
                 children: [

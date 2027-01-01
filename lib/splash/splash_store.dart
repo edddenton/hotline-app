@@ -99,6 +99,13 @@ class SplashStore {
       return;
     }
     await directory.create(recursive: true);
+    final local = await loadLocal();
+    if (winner['splash'] == null && local.pointer != null && local.image != null) {
+      winner = {
+        ...winner,
+        'splash': local.pointer!.toJson(),
+      };
+    }
     await _metaFile.writeAsString(jsonEncode(winner), flush: true);
     if (copies.length > 1 && client.isLoggedIn) {
       await client.uploadTextFile(

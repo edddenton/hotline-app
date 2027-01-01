@@ -10,6 +10,7 @@ import 'package:webview_flutter_windows/webview_flutter_windows.dart';
 
 import '../likes/likes_controller.dart';
 import '../likes/likes_file.dart';
+import '../reader/lightbox_layout.dart';
 import '../reader/original_image.dart';
 import '../splash/splash_store.dart';
 import 'image_viewer_page.dart';
@@ -62,7 +63,7 @@ class _ReaderPageState extends State<ReaderPage> {
         await controller.setPopupWindowPolicy(WebviewPopupWindowPolicy.deny);
         await controller.setZoomControlEnabled(true);
         await controller.addScriptToExecuteOnDocumentCreated(
-          hotlineOriginalImageBridge,
+          '$hotlineOriginalImageBridge\n$hotlineLightboxLayoutPatch',
         );
         _windowsMessages = controller.webMessage.listen(_onHostMessage);
         _windowsUrls = controller.url.listen(_onPossibleImageNavigation);
@@ -96,9 +97,11 @@ class _ReaderPageState extends State<ReaderPage> {
         NavigationDelegate(
           onPageStarted: (_) {
             controller.runJavaScript(hotlineOriginalImageBridge);
+            controller.runJavaScript(hotlineLightboxLayoutPatch);
           },
           onPageFinished: (_) {
             controller.runJavaScript(hotlineOriginalImageBridge);
+            controller.runJavaScript(hotlineLightboxLayoutPatch);
           },
           onNavigationRequest: (request) {
             if (isOriginalImageNavigation(request.url, issueUrl: _issueUrl)) {
@@ -239,7 +242,13 @@ class _ReaderPageState extends State<ReaderPage> {
           photoId: decoded['id'] as String,
           issueFile: widget.file,
         );
-      } catch (_) {}
+        final saved = await widget.splash.loadLocal();
+        debugPrint(
+          'Hotline splash saved locally: image=${saved.image != null}, pointer=${saved.pointer?.photoId}',
+        );
+      } catch (error) {
+        debugPrint('Hotline splash was not saved: $error');
+      }
     }
   }
 
