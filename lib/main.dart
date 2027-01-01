@@ -38,7 +38,7 @@ class HotlineApp extends StatefulWidget {
   State<HotlineApp> createState() => _HotlineAppState();
 }
 
-class _HotlineAppState extends State<HotlineApp> {
+class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
   final _client = MegaClient();
   late final LibraryService _library;
   late final UpdateChecker _updates;
@@ -51,11 +51,33 @@ class _HotlineAppState extends State<HotlineApp> {
   bool _splashVisible = false;
   String _splashStatus = 'Syncing with Mega…';
   String? _bootError;
+  bool _startupSyncDone = false;
+  bool _syncInFlight = false;
+  bool _resumeSync = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _restore();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !_signedIn || _startupSyncDone) {
+      return;
+    }
+    if (_syncInFlight) {
+      _resumeSync = true;
+      return;
+    }
+    unawaited(_resumeInBackground());
   }
 
   Future<void> _prepareServices() async {
@@ -140,6 +162,11 @@ class _HotlineAppState extends State<HotlineApp> {
   }
 
   Future<void> _resumeInBackground() async {
+    if (_syncInFlight) {
+      _resumeSync = true;
+      return;
+    }
+    _syncInFlight = true;
     final watch = Stopwatch()..start();
     try {
       if (_splashVisible) {
@@ -166,20 +193,32 @@ class _HotlineAppState extends State<HotlineApp> {
       } else if (mounted && _splashVisible) {
         setState(() => _splashStatus = 'Offline, showing saved issues');
       }
+    } finally {
+      _syncInFlight = false;
+      if (_resumeSync && !_startupSyncDone && _signedIn) {
+        _resumeSync = false;
+        unawaited(_resumeInBackground());
+      }
     }
   }
 
   Future<void> _prepareSplashForLaunch() async {
     final watch = Stopwatch()..start();
+    var syncOk = true;
     try {
       await _splash.refreshFromMega();
     } catch (error) {
+      syncOk = false;
       debugPrint('Hotline startup: settings sync failed: $error');
     }
     try {
       await _likes.healDuplicates();
     } catch (error) {
+      syncOk = false;
       debugPrint('Hotline startup: likes heal failed: $error');
+    }
+    if (syncOk) {
+      _startupSyncDone = true;
     }
     var state = await _splash.loadLocal();
     final pointer = state.pointer;

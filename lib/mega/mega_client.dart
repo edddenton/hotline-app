@@ -646,18 +646,36 @@ class MegaClient {
     required String step,
     int retries = 0,
   }) async {
-    if (_apiCall != null) {
-      final result = await _apiCall(command);
-      diagnostics.add(
-        '$step mock request=${command['a']} keys=${sortedKeys(command).join(',')} result=${summarizeMegaPayload(result)} sidLen=${_sid?.length ?? 0}',
-      );
-      if (result is int && result < 0) {
-        throw _errorForCode(result, step);
+    try {
+      if (_apiCall != null) {
+        final result = await _apiCall(command);
+        diagnostics.add(
+          '$step mock request=${command['a']} keys=${sortedKeys(command).join(',')} result=${summarizeMegaPayload(result)} sidLen=${_sid?.length ?? 0}',
+        );
+        if (result is int && result < 0) {
+          throw _errorForCode(result, step);
+        }
+        return result;
       }
-      return result;
+      final id = _sequence++;
+      return await _sendApi(command, id: id, retries: retries, step: step);
+    } catch (error) {
+      if (error is MegaException) {
+        rethrow;
+      }
+      if (isTransientNetworkError(error) && retries < 2) {
+        diagnostics.add(
+          '$step network retry=${retries + 1} error=${redactMegaSecrets(error.toString())}',
+        );
+        await Future<void>.delayed(Duration(milliseconds: 400 * (1 << retries)));
+        return _api(command, step: step, retries: retries + 1);
+      }
+      throw MegaException(
+        redactMegaSecrets(error.toString()),
+        step: step,
+        retryable: isTransientNetworkError(error),
+      );
     }
-    final id = _sequence++;
-    return _sendApi(command, id: id, retries: retries, step: step);
   }
 
   Future<dynamic> _sendApi(
@@ -863,20 +881,24 @@ class MegaClient {
     // Official clients move to the rubbish node handle. `i` is the move
     // idempotence token the MEGA SDK sends on every move.
     try {
-      final result = await _api({
+      await _api({
         'a': 'm',
         'n': node.handle,
         't': rubbish.handle,
         'i': megaBase64Encode(randomBytes(8)),
       }, step: 'rubbish');
-      diagnostics.add('rubbish move result=${result is int ? result : 'ok'}');
+      diagnostics.add('rubbish move ok n=1 name=${node.name}');
     } on MegaException catch (error) {
       diagnostics.add(
-        'rubbish move failed code=${error.code} step=${error.step} error=$error',
+        'rubbish move failed code=${error.code ?? 'none'} name=${node.name}',
+      );
+      rethrow;
+    } catch (error) {
+      diagnostics.add(
+        'rubbish move failed code=none name=${node.name} error=${redactMegaSecrets(error.toString())}',
       );
       rethrow;
     }
-    diagnostics.add('rubbish moved ${node.name} handle=${node.handle}');
   }
 
   Future<MegaNode> _rubbishBin() async {
@@ -931,19 +953,22 @@ class MegaClient {
             ))
             .first;
     final failures = <String>[];
+    var moved = 0;
     for (final copy in copies) {
       if (copy.handle == kept.handle) {
         continue;
       }
       try {
         await moveOwnedFileToRubbish(copy);
+        moved++;
       } catch (error) {
-        failures.add('${copy.handle}: $error');
+        failures.add('${copy.handle}: ${redactMegaSecrets(error.toString())}');
         diagnostics.add(
-          'rubbish failed ${copy.name} handle=${copy.handle} error=$error',
+          'rubbish move failed code=${error is MegaException ? error.code ?? 'none' : 'none'} name=${copy.name}',
         );
       }
     }
+    diagnostics.add('rubbish move ok n=$moved name=$name');
     if (!verify) {
       if (failures.isNotEmpty) {
         throw MegaException(
@@ -1038,7 +1063,9 @@ class MegaClient {
           beforeHandles: beforeHandles,
         );
       } catch (error) {
-        diagnostics.add('upload dedupe failed $name error=$error');
+        diagnostics.add(
+          'upload dedupe failed $name error=${redactMegaSecrets(error.toString())}',
+        );
       }
     }
   }
@@ -1051,6 +1078,35 @@ class MegaClient {
     Set<String>? beforeHandles,
     bool refresh = true,
     bool verify = true,
+  }) async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        await _confirmAndDedupeOnce(
+          folderPath: folderPath,
+          name: name,
+          beforeHandles: beforeHandles,
+          refresh: refresh || attempt > 0,
+          verify: verify,
+        );
+        return;
+      } catch (error) {
+        if (!isTransientNetworkError(error) || attempt == 2) {
+          rethrow;
+        }
+        diagnostics.add(
+          'upload confirm retry=${attempt + 1} $name error=${redactMegaSecrets(error.toString())}',
+        );
+        await Future<void>.delayed(Duration(milliseconds: 400 * (1 << attempt)));
+      }
+    }
+  }
+
+  Future<void> _confirmAndDedupeOnce({
+    required String folderPath,
+    required String name,
+    Set<String>? beforeHandles,
+    required bool refresh,
+    required bool verify,
   }) async {
     if (refresh) {
       await refreshNodes(force: true);

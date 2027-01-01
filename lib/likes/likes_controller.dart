@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../mega/mega_client.dart';
+import '../mega/mega_diagnostics.dart';
 import 'likes_file.dart';
 
 class LikesController {
@@ -69,7 +70,9 @@ class LikesController {
       }
     } catch (error) {
       debugPrint('Hotline likes: MEGA sync failed for $issue: $error');
-      client.diagnostics.add('likes sync failed issue=$issue error=$error');
+      client.diagnostics.add(
+        'likes sync failed issue=$issue error=${redactMegaSecrets(error.toString())}',
+      );
     }
     return local;
   }
@@ -110,7 +113,9 @@ class LikesController {
         return merged;
       } catch (error) {
         debugPrint('Hotline likes: could not sync $photoId: $error');
-        client.diagnostics.add('likes save failed id=$photoId error=$error');
+        client.diagnostics.add(
+          'likes save failed id=$photoId error=${redactMegaSecrets(error.toString())}',
+        );
         return next;
       }
     });
@@ -126,7 +131,6 @@ class LikesController {
     if (root == null || !root.isFolder) {
       return;
     }
-    final uploaded = <({String folder, String name, Set<String> before})>[];
     for (final yearNode in await client.listFolder('/Hotline/likes')) {
       if (!yearNode.isFolder || yearNode.name.isEmpty) {
         continue;
@@ -142,45 +146,14 @@ class LikesController {
       for (final name in names) {
         final issue = name.substring(0, name.length - '.likes.json'.length);
         try {
-          final folder = '/Hotline/likes/${yearNode.name}';
-          final before = (await client.filesNamed(folder, name))
-              .map((node) => node.handle)
-              .toSet();
-          if (await _healIssue(yearNode.name, issue)) {
-            uploaded.add((folder: folder, name: name, before: before));
-          }
+          await _healIssue(yearNode.name, issue);
         } catch (error) {
           debugPrint('Hotline likes heal failed for $issue: $error');
-          client.diagnostics.add('likes heal failed issue=$issue error=$error');
+          client.diagnostics.add(
+            'likes heal failed issue=$issue error=${redactMegaSecrets(error.toString())}',
+          );
         }
       }
-    }
-    if (uploaded.isEmpty) {
-      return;
-    }
-    await client.refreshNodes(force: true);
-    for (final entry in uploaded) {
-      try {
-        await client.confirmAndDedupe(
-          folderPath: entry.folder,
-          name: entry.name,
-          beforeHandles: entry.before,
-          refresh: false,
-          verify: false,
-        );
-      } catch (error) {
-        debugPrint('Hotline likes dedupe failed for ${entry.name}: $error');
-        client.diagnostics.add(
-          'likes dedupe failed name=${entry.name} error=$error',
-        );
-      }
-    }
-    await client.refreshNodes(force: true);
-    for (final entry in uploaded) {
-      final left = await client.filesNamed(entry.folder, entry.name);
-      client.diagnostics.add(
-        'likes dedupe ${entry.name} copies=${left.length}',
-      );
     }
   }
 
@@ -202,15 +175,21 @@ class LikesController {
     if (remote.copies == 1 && _sameLikes(merged, remote.merged!)) {
       return false;
     }
-    if (!remote.alreadyStored || !_sameLikes(merged, remote.merged!)) {
-      await client.uploadTextFile(
-        folderPath: '/Hotline/likes/$year',
-        name: '$issue.likes.json',
-        contents: jsonEncode(merged.toJson()),
-        dedupe: false,
-      );
+    final folder = '/Hotline/likes/$year';
+    final name = '$issue.likes.json';
+    if (remote.newestMatchesMerged && _sameLikes(merged, remote.merged!)) {
+      client.diagnostics.add('likes heal skip upload issue=$issue newest matches');
+      if (remote.copies > 1) {
+        await client.confirmAndDedupe(folderPath: folder, name: name);
+      }
+      return remote.copies > 1;
     }
-    return remote.copies != 1;
+    await client.uploadTextFile(
+      folderPath: folder,
+      name: name,
+      contents: jsonEncode(merged.toJson()),
+    );
+    return true;
   }
 
   Future<LikesFile?> _readLocal(String year, String issue) async {
@@ -250,7 +229,13 @@ class LikesController {
     }
     final name = '$issue.likes.json';
     final copies = await client.filesNamed('/Hotline/likes/$year', name);
+    final newest = copies.isEmpty
+        ? null
+        : (copies.toList()
+              ..sort((left, right) => right.createdAt.compareTo(left.createdAt)))
+            .first;
     LikesFile? merged;
+    LikesFile? newestParsed;
     final parsedCopies = <LikesFile>[];
     var unread = 0;
     for (final node in copies) {
@@ -266,6 +251,9 @@ class LikesController {
         }
         final parsed = LikesFile.fromJson(map);
         parsedCopies.add(parsed);
+        if (newest != null && node.handle == newest.handle) {
+          newestParsed = parsed;
+        }
         merged = merged == null ? parsed : mergeLikes(merged, parsed);
       } catch (error) {
         unread++;
@@ -273,7 +261,7 @@ class LikesController {
           'Hotline likes: could not read $name copy ${node.handle}: $error',
         );
         client.diagnostics.add(
-          'likes copy unreadable issue=$issue handle=${node.handle} error=$error',
+          'likes copy unreadable issue=$issue handle=${node.handle} error=${redactMegaSecrets(error.toString())}',
         );
       }
     }
@@ -284,6 +272,9 @@ class LikesController {
       merged: merged,
       alreadyStored: merged != null &&
           parsedCopies.any((copy) => _sameLikes(copy, merged!)),
+      newestMatchesMerged: merged != null &&
+          newestParsed != null &&
+          _sameLikes(newestParsed, merged),
     );
   }
 
@@ -332,6 +323,7 @@ class _RemoteLikes {
     required this.complete,
     this.merged,
     this.alreadyStored = false,
+    this.newestMatchesMerged = false,
   });
 
   final int copies;
@@ -339,6 +331,7 @@ class _RemoteLikes {
   final bool complete;
   final LikesFile? merged;
   final bool alreadyStored;
+  final bool newestMatchesMerged;
 }
 
 Map<String, dynamic>? jsonMap(Object? decoded) {
