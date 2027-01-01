@@ -71,7 +71,7 @@ class SplashStore {
     if (!client.isLoggedIn) {
       return;
     }
-    await client.refreshNodes();
+    await client.refreshNodes(force: true);
     final folder = client.resolvePath('/Hotline/app');
     if (folder == null) {
       return;

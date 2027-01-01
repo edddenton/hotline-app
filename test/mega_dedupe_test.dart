@@ -56,7 +56,7 @@ void main() {
         'Studio/Model/Set/02': const PhotoLike(liked: true, ts: 11),
       },
     );
-    await client.refreshNodes();
+    await client.refreshNodes(force: true);
 
     final copies = await client.filesNamed(
       '/Hotline/likes/2027',
@@ -82,7 +82,7 @@ void main() {
       name: name,
       likes: {'Studio/Model/Set/03': const PhotoLike(liked: true, ts: 12)},
     );
-    await client.refreshNodes();
+    await client.refreshNodes(force: true);
     final before = await client.filesNamed('/Hotline/likes/2027', name);
     expect(before, hasLength(3));
 
@@ -105,7 +105,7 @@ void main() {
     mega.addLikesCopy(year: '2027', name: name, likes: const {});
     mega.addLikesCopy(year: '2027', name: name, likes: const {});
     mega.failMoves = true;
-    await client.refreshNodes();
+    await client.refreshNodes(force: true);
 
     await expectLater(
       client.dedupeNamedFiles(folderPath: '/Hotline/likes/2027', name: name),
@@ -209,6 +209,46 @@ void main() {
     expect(settings?['splash'], isA<Map>());
   });
 
+  test('a put-nodes success code still dedupes the older copies', () async {
+    const name = 'Issue.likes.json';
+    mega.addLikesCopy(year: '2027', name: name, likes: const {});
+    mega.addLikesCopy(year: '2027', name: name, likes: const {});
+    mega.putReturnsSuccessCode = true;
+    await client.refreshNodes(force: true);
+
+    await client.uploadTextFile(
+      folderPath: '/Hotline/likes/2027',
+      name: name,
+      contents: '{"issue":"Issue","year":"2027","shown":[],"likes":{}}',
+    );
+
+    expect(await client.filesNamed('/Hotline/likes/2027', name), hasLength(1));
+    expect(mega.rubbishNames(), contains(name));
+  });
+
+  test('a second node refresh reuses the cached tree', () async {
+    var fetches = 0;
+    final store = MemorySessionStore();
+    await store.write(
+      MegaSession(
+        sid: 'session',
+        masterKey: megaBase64Encode(mega.masterKey),
+      ),
+    );
+    final counting = MegaClient(
+      sessionStore: store,
+      apiCall: (command) async {
+        if (command['a'] == 'f') {
+          fetches++;
+        }
+        return mega.handle(command);
+      },
+    );
+    expect(await counting.resumeSession(), isTrue);
+    await counting.refreshNodes();
+    expect(fetches, 1);
+  });
+
   test('an unreadable server copy is not replaced by an empty likes file', () async {
     const issue = 'Issue';
     mega.addLikesCopy(
@@ -243,6 +283,7 @@ class FakeMega {
   final deletedHandles = <String>[];
   var failMoves = false;
   var corruptDownloads = false;
+  var putReturnsSuccessCode = false;
   var uploadCount = 0;
   var _next = 1;
   HttpServer? _server;
@@ -338,6 +379,9 @@ class FakeMega {
           );
           nodes.add(node);
           created.add({'h': node.handle});
+        }
+        if (putReturnsSuccessCode) {
+          return 0;
         }
         return {'f': created};
       case 'g':

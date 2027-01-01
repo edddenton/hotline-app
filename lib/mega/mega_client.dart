@@ -20,6 +20,30 @@ Map<String, dynamic> buildFetchNodesRequest() {
   return {'a': 'f', 'c': 1, 'r': 1};
 }
 
+/// Unwraps a MEGA `/cs` response.
+///
+/// The body is a one-element array, one entry per command. With the `v=3`
+/// query parameter, a command that returns a sequence tag uses
+/// `["tag", result]`. A put-nodes success is then `[["tag", 0]]`, which is
+/// 16 bytes when the tag is 8 characters. The `v=3` flag stays; the pair is
+/// unwrapped here.
+dynamic unwrapMegaCsResponse(dynamic decoded) {
+  var payload = decoded;
+  if (payload is List && payload.length == 1) {
+    payload = payload.first;
+  }
+  if (payload is List &&
+      payload.length == 2 &&
+      payload.first is String &&
+      (payload[1] is int ||
+          payload[1] is Map ||
+          payload[1] is List ||
+          payload[1] == null)) {
+    payload = payload[1];
+  }
+  return payload;
+}
+
 /// Builds the MEGA login command.
 ///
 /// Official clients send a random 16-byte `sek` with `us`. Version 2 accounts
@@ -49,7 +73,7 @@ class MegaClient {
     MegaApiCall? apiCall,
     this.userAgent = 'Hotline/0.1',
   }) : _sessionStore = sessionStore ?? SecureSessionStore(),
-       _http = httpClient ?? HttpClient(),
+       _http = httpClient ?? (HttpClient()..connectionTimeout = const Duration(seconds: 4)),
        // ignore: prefer_initializing_formals
        _apiCall = apiCall;
 
@@ -67,6 +91,9 @@ class MegaClient {
   String? _sid;
   Uint8List? _masterKey;
   List<MegaNode> _nodes = const [];
+  DateTime? _nodesFetchedAt;
+  bool _sessionChecked = false;
+  Future<void>? _refreshing;
 
   bool get isLoggedIn => _sid != null && _masterKey != null;
 
@@ -82,6 +109,40 @@ class MegaClient {
   ///
   /// A definitive MEGA auth rejection clears the session. Network failures keep
   /// it so the cached library can open offline.
+  /// Quick check that MEGA answers. A network failure returns false.
+  /// EAGAIN means MEGA is reachable but busy, so that counts as online.
+  Future<bool> canReachMega() async {
+    if (!isLoggedIn) {
+      final saved = await _sessionStore.read();
+      if (saved == null || !saved.isCurrent) {
+        return false;
+      }
+      try {
+        _sid = saved.sid;
+        _masterKey = megaBase64Decode(saved.masterKey);
+      } catch (_) {
+        return false;
+      }
+    }
+    try {
+      await _api({'a': 'ug'}, step: 'reachability').timeout(
+        const Duration(seconds: 3),
+      );
+      _sessionChecked = true;
+      return true;
+    } on MegaException catch (error) {
+      if (error.code == -3) {
+        return true;
+      }
+      if (isDefinitiveAuthRejection(error)) {
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> resumeSession() async {
     final saved = await _sessionStore.read();
     if (saved == null || !saved.isCurrent) {
@@ -113,6 +174,8 @@ class MegaClient {
     _sid = null;
     _masterKey = null;
     _nodes = const [];
+    _nodesFetchedAt = null;
+    _sessionChecked = false;
     await _sessionStore.clear();
   }
 
@@ -258,14 +321,42 @@ class MegaClient {
     _sid = null;
     _masterKey = null;
     _nodes = const [];
+    _nodesFetchedAt = null;
+    _sessionChecked = false;
     await _sessionStore.clear();
   }
 
-  Future<void> refreshNodes() async {
+  Future<void> refreshNodes({bool force = false}) {
+    if (!force &&
+        _nodes.isNotEmpty &&
+        _nodesFetchedAt != null &&
+        DateTime.now().difference(_nodesFetchedAt!) <
+            const Duration(seconds: 15)) {
+      diagnostics.add('fetch nodes reused cached tree nodes=${_nodes.length}');
+      return Future<void>.value();
+    }
+    final inflight = _refreshing;
+    if (inflight != null) {
+      return inflight;
+    }
+    final future = _refreshNodesNow();
+    _refreshing = future;
+    return future.whenComplete(() {
+      if (identical(_refreshing, future)) {
+        _refreshing = null;
+      }
+    });
+  }
+
+  Future<void> _refreshNodesNow() async {
     _ensureLoggedIn();
     // Official clients load user data before fetch-nodes. A successful ug call
-    // also shows whether MEGA accepted the session id.
-    await _api({'a': 'ug'}, step: 'user data');
+    // also shows whether MEGA accepted the session id. Later refreshes reuse
+    // that check so launch does not download the full tree twice.
+    if (!_sessionChecked) {
+      await _api({'a': 'ug'}, step: 'user data');
+      _sessionChecked = true;
+    }
     final response = await _api(buildFetchNodesRequest(), step: 'fetch nodes');
     if (response is! Map || response['f'] is! List) {
       throw MegaException(
@@ -286,6 +377,7 @@ class MegaClient {
       }
     }
     _nodes = parsed;
+    _nodesFetchedAt = DateTime.now();
     final trash = parsed
         .where((node) => node.kind == MegaNodeKind.trash)
         .length;
@@ -641,10 +733,10 @@ class MegaClient {
       rethrow;
     }
     diagnostics.add('$step response ${summarizeMegaResponse(decoded)}');
-    dynamic payload = decoded;
-    if (decoded is List && decoded.isNotEmpty) {
-      payload = decoded.first;
+    if (command['a'] == 'p' && body.length <= 200) {
+      diagnostics.add('put raw=$body');
     }
+    final payload = unwrapMegaCsResponse(decoded);
     if (payload is int && payload < 0) {
       if (payload == -3 && retries < 4) {
         await Future<void>.delayed(Duration(seconds: 1 << retries));
@@ -775,7 +867,7 @@ class MegaClient {
       );
       rethrow;
     }
-    await refreshNodes();
+    await refreshNodes(force: true);
     final moved = nodeByHandle(node.handle);
     if (moved != null && moved.parentHandle != rubbish.handle) {
       throw MegaException(
@@ -798,7 +890,7 @@ class MegaClient {
 
     var rubbish = find();
     if (rubbish == null) {
-      await refreshNodes();
+      await refreshNodes(force: true);
       rubbish = find();
     }
     if (rubbish == null) {
@@ -813,7 +905,7 @@ class MegaClient {
     required String name,
     String? keepHandle,
   }) async {
-    await refreshNodes();
+    await refreshNodes(force: true);
     final copies = await filesNamed(folderPath, name);
     diagnostics.add('dedupe $name copies=${copies.length}');
     if (copies.length < 2) {
@@ -847,7 +939,7 @@ class MegaClient {
         );
       }
     }
-    await refreshNodes();
+    await refreshNodes(force: true);
     final left = await filesNamed(folderPath, name);
     if (left.length != 1 || failures.isNotEmpty) {
       throw MegaException(
@@ -911,19 +1003,33 @@ class MegaClient {
         },
       ],
     }, step: 'upload');
-    if (put is! Map) {
+    if (put is! Map && put != 0) {
       throw MegaException(
         'MEGA did not store the uploaded file.',
         step: 'upload',
       );
     }
     String? keepHandle;
-    final stored = put['f'];
-    if (stored is List && stored.isNotEmpty && stored.first is Map) {
-      final handle = (stored.first as Map)['h'];
-      if (handle is String && handle.isNotEmpty) {
-        keepHandle = handle;
+    if (put is Map) {
+      final stored = put['f'];
+      if (stored is List && stored.isNotEmpty && stored.first is Map) {
+        final handle = (stored.first as Map)['h'];
+        if (handle is String && handle.isNotEmpty) {
+          keepHandle = handle;
+        }
       }
+    }
+    diagnostics.add(
+      'upload put accepted result=${put is int ? put : 'map'} keep=${keepHandle ?? 'none'}',
+    );
+    await refreshNodes(force: true);
+    final storedCopies = await filesNamed(folderPath, name);
+    diagnostics.add('upload stored $name copies=${storedCopies.length}');
+    if (storedCopies.isEmpty) {
+      throw MegaException(
+        'MEGA upload finished but $name was not in the folder.',
+        step: 'upload',
+      );
     }
     await dedupeNamedFiles(
       folderPath: folderPath,
@@ -961,13 +1067,13 @@ class MegaClient {
         },
       ],
     }, step: 'create folder');
-    if (created is! Map) {
+    if (created is! Map && created != 0) {
       throw MegaException(
         'MEGA did not create the folder.',
         step: 'create folder',
       );
     }
-    await refreshNodes();
+    await refreshNodes(force: true);
     final folder = resolvePath('${_pathOf(parent)}/$name');
     if (folder == null) {
       throw MegaException(
