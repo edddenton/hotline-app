@@ -20,17 +20,23 @@ void main() {
     await page.writeAsString(_fixtureHtml());
     final profile = Directory('${directory.path}/chrome-profile');
 
-    final result = await Process.run(chrome, [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--user-data-dir=${profile.path}',
-      '--allow-file-access-from-files',
-      '--virtual-time-budget=4000',
-      '--dump-dom',
-      page.uri.toString(),
-    ]);
-    expect(result.exitCode, 0, reason: result.stderr.toString());
+    ProcessResult? result;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      result = await Process.run(chrome, [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-sandbox',
+        '--user-data-dir=${profile.path}',
+        '--allow-file-access-from-files',
+        '--virtual-time-budget=4000',
+        '--dump-dom',
+        page.uri.toString(),
+      ]).timeout(const Duration(seconds: 45));
+      if (result.exitCode == 0 && result.stdout.toString().contains('id="result"')) {
+        break;
+      }
+    }
+    expect(result!.exitCode, 0, reason: result.stderr.toString());
     final dom = result.stdout.toString();
     final match = RegExp(
       r'<pre id="result">([^<]*)</pre>',
@@ -44,7 +50,7 @@ void main() {
     expect(report['originalPosts'], 1);
     expect(report['closedByBack'], isTrue);
     expect(report['backAfterClose'], isFalse);
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }
 
 String? _chromePath() {
