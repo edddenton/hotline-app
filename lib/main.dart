@@ -16,6 +16,7 @@ import 'mega/mega_tree_cache.dart';
 import 'mega/mega_models.dart';
 import 'settings/app_settings.dart';
 import 'ui/diagnostics.dart';
+import 'ui/splash_sync_status.dart';
 import 'ui/library_page.dart';
 import 'ui/login_page.dart';
 import 'updates/update_checker.dart';
@@ -71,6 +72,14 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      if (_servicesReady) {
+        unawaited(_likes.flushPendingUploads());
+      }
+      return;
+    }
     if (state != AppLifecycleState.resumed || !_signedIn || _startupSyncDone) {
       return;
     }
@@ -292,19 +301,7 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
                 fit: StackFit.expand,
                 children: [
                   Image.file(_splashState!.image!, fit: BoxFit.cover),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 28),
-                      child: Text(
-                        _splashStatus,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ),
+                  SplashSyncStatus(status: _splashStatus),
                 ],
               ),
             )

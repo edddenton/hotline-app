@@ -405,6 +405,44 @@ void main() {
     expect(downloads, 1);
   });
 
+  test('a new like uploads the union of the server likes and the new like', () async {
+    const issue = 'Lavish - Paisley';
+    mega.addLikesCopy(
+      year: '2027',
+      name: '$issue.likes.json',
+      likes: {'A': const PhotoLike(liked: true, ts: 1)},
+    );
+    final likes = LikesController(
+      client: client,
+      directory: Directory('${temp.path}/likes-upload'),
+    );
+    final loaded = await likes.load(
+      year: '2027',
+      issue: issue,
+      shown: const ['A', 'B'],
+    );
+    expect(loaded.likes['A']!.liked, isTrue);
+
+    await likes.setLiked(
+      current: loaded,
+      photoId: 'B',
+      liked: true,
+      ts: 2,
+    );
+    await likes.flushPendingUploads();
+
+    final copies = await client.filesNamed(
+      '/Hotline/likes/2027',
+      '$issue.likes.json',
+    );
+    expect(copies, hasLength(1));
+    final saved = LikesFile.fromJson(
+      jsonMap(jsonDecode(await client.downloadTextFile(copies.single)))!,
+    );
+    expect(saved.likes['A']!.liked, isTrue);
+    expect(saved.likes['B']!.liked, isTrue);
+  });
+
   test('an unreadable server copy is not replaced by an empty likes file', () async {
     const issue = 'Issue';
     mega.addLikesCopy(
