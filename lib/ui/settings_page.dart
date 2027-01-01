@@ -11,11 +11,13 @@ class SettingsPage extends StatefulWidget {
     required this.library,
     required this.onSignOut,
     required this.onCheckForUpdates,
+    required this.onClearSplash,
   });
 
   final LibraryService library;
   final Future<void> Function() onSignOut;
   final Future<void> Function() onCheckForUpdates;
+  final Future<void> Function() onClearSplash;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -102,6 +104,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 OutlinedButton(
                   onPressed: _busy ? null : widget.onCheckForUpdates,
                   child: const Text('Check for updates'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          await widget.onClearSplash();
+                        },
+                  child: const Text('Clear splash'),
                 ),
                 const SizedBox(height: 12),
                 TextButton(

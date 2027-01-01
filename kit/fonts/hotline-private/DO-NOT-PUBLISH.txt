@@ -1,0 +1,6 @@
+Streamster (Youssef Habchi): personal use only (see Streamster-README.txt).
+Wheel Turn (Chequered Ink): All Rights Reserved / personal use.
+These font files are for personal use only. Do NOT upload them to a public website or redistribute them.
+The magazine draws display text as SVG outlines (engine/hotline_text.py + engine/hotline-assets/glyphs.json),
+so built HTML/PDF output never contains these two font files. Keep them in the kit only so glyphs.json can be regenerated.
+Regenerate glyphs.json with: python tools/build_glyphs.py   (needs: pip install fonttools)

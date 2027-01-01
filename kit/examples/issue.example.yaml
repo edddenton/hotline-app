@@ -1,0 +1,90 @@
+# Example issue config for make_issue.py
+#   python make_issue.py --photos ./birds --out ./out/birds-01 --config examples/issue.example.yaml --pdf
+# Every key is optional. Anything you leave out falls back to the automatic defaults.
+# Photo paths are relative to the --photos folder.
+
+# ---- Branding -------------------------------------------------------------
+title: Hotline                 # masthead text on the cover (drawn as SVG outlines; see glyph note in the guide)
+# masthead: Bird Weekly        # optional: masthead text if different from title
+edition: weekday               # weekday | saturday | sunday | annual  (picks the default edition name + subtitle)
+# edition_name: Bird Weekly    # optional: name in the footer and browser tab (default derives from title + edition)
+# subtitle: Spring             # optional: text under the masthead (default: the date, or the edition's subtitle)
+issue_label: Issue 01          # small label at the top of pages; leave "" to hide it
+signature: ""                  # optional byline shown under captions / on the links page; empty = none
+# sample: false                # true shows a small "Sample" pill on the cover
+
+# ---- Dates ----------------------------------------------------------------
+date: 2026-04-12               # YYYY-MM-DD; default = today
+# date_long: April 12, 2026    # optional override of the long date under the masthead
+# date_mono: Sun 12 Apr 2026   # optional override of the small date at the top right
+# time: "21:00"                # optional time shown next to the date on the cover
+
+# ---- Labels (defaults shown; override any of them) --------------------------
+labels:
+  toc_title: Call Log
+  links_title: Callback Numbers
+  single_kicker: one ring
+  single_note: one ring
+  count_word: calls
+  count_word_one: call
+  cover_note: on the cover
+  preview_caption: Tonight's callers · preview
+  toc_col_name: Caller
+
+# ---- Cover ----------------------------------------------------------------
+cover:
+  photo: songbirds/robin.jpg    # default: the first photo, alphabetically
+  name: Robin                   # shown in the Call Log's cover row
+  set_title: Morning visitor
+  obj_pos: 50% 40%              # which part of the photo stays visible when cropped (CSS object-position)
+  lines:                        # up to ~5 lines at the bottom of the cover
+    - {who: Robin, what: On the cover, first light, t: "#01"}
+    - {who: Songbirds, what: Garden regulars, t: "5 photos"}
+    - {who: Waterbirds, what: Down by the lake, t: "4 photos"}
+
+# ---- Blocks ---------------------------------------------------------------
+# Option A: a list, in page order. Each block takes its photos from a subfolder ("folder")
+# or from an explicit list ("photos"). Use folder: "." for loose photos in the photo folder.
+blocks:
+  - folder: songbirds
+    name: Songbirds
+    set_title: Garden regulars
+    commentary: Robins, finches and a very confident wren, photographed over one week in the garden.
+  - folder: waterbirds
+    name: Waterbirds
+    set_title: Down by the lake
+    commentary: Herons, ducks and a swan at dawn.
+  - photos: [raptors/owl.jpg]   # a block with exactly 1 photo becomes a "one ring" page
+    name: Owl
+    set_title: Night shift
+  - section: Field Notes        # a section block: title page, then its photos, no block name
+    tagline: Sketches and notes
+    photos: [notes/sketch-1.jpg, notes/sketch-2.jpg]
+
+# Option B (instead of the list): keep automatic blocks (one per subfolder) and just rename them:
+# blocks:
+#   songbirds: {name: Songbirds, set_title: Garden regulars, commentary: "..."}
+#   waterbirds: {name: Waterbirds, commentary: "..."}
+
+# ---- Captions -------------------------------------------------------------
+# Only shown on single-photo ("one ring") pages. Key = path relative to the photo folder, or just the file name.
+captions:
+  raptors/owl.jpg: A tawny owl on the fence post, just after sunset.
+
+# ---- Call Log -------------------------------------------------------------
+toc_sub: Who showed up this week.
+toc_note: ""                    # optional note at the bottom of the Call Log
+# previews: [songbirds/robin.jpg, waterbirds/heron.jpg]   # optional preview strip (default: cover + first photo of each block)
+
+# ---- Links page (optional; omitted if there are no entries) -----------------
+links:
+  sub: More photos and notes.
+  sign: ""                      # small line at the bottom of the links page
+  entries:
+    - {label: Bird journal, url: "https://example.com/journal", nums: "#02 – #06"}
+    - {label: Lake trip album, url: "https://example.com/lake", nums: "#07 – #10", small: optional note}
+
+# ---- Lightbox ----
+lightbox: true                 # click/tap photos to enlarge; false disables it
+
+pdf_name: issue.pdf

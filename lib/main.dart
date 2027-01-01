@@ -6,8 +6,13 @@ import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart';
 
 import 'app_version.dart';
+import 'dart:async';
+
 import 'library/library_service.dart';
+import 'likes/likes_controller.dart';
+import 'splash/splash_store.dart';
 import 'mega/mega_client.dart';
+import 'mega/mega_models.dart';
 import 'settings/app_settings.dart';
 import 'ui/diagnostics.dart';
 import 'ui/library_page.dart';
@@ -37,6 +42,9 @@ class _HotlineAppState extends State<HotlineApp> {
   final _client = MegaClient();
   late final LibraryService _library;
   late final UpdateChecker _updates;
+  late final LikesController _likes;
+  late final SplashStore _splash;
+  SplashState? _splashState;
   bool _servicesReady = false;
   bool _booting = true;
   bool _signedIn = false;
@@ -58,6 +66,15 @@ class _HotlineAppState extends State<HotlineApp> {
       settingsStore: SettingsStore(File('${support.path}/hotline-settings.json')),
     );
     _updates = UpdateChecker(currentVersion: HotlineVersion.versionName);
+    _likes = LikesController(
+      client: _client,
+      directory: Directory('${support.path}/hotline-likes'),
+    );
+    _splash = SplashStore(
+      client: _client,
+      directory: Directory('${support.path}/hotline-splash'),
+    );
+    _splashState = await _splash.loadLocal();
     _servicesReady = true;
   }
 
@@ -71,9 +88,15 @@ class _HotlineAppState extends State<HotlineApp> {
       if (hadSession && !resumed) {
         bootError = 'Saved sign-in could not be restored. Sign in again.';
       }
-    } catch (_) {
-      await _client.discardSession();
-      bootError = 'Saved sign-in could not be restored. Sign in again.';
+    } catch (error) {
+      if (isDefinitiveAuthRejection(error)) {
+        await _client.discardSession();
+        bootError = 'Saved sign-in could not be restored. Sign in again.';
+      } else if (await _client.hasSavedSession()) {
+        resumed = true;
+      } else {
+        bootError = 'Saved sign-in could not be restored. Sign in again.';
+      }
     }
     if (!mounted) {
       return;
@@ -83,6 +106,19 @@ class _HotlineAppState extends State<HotlineApp> {
       _bootError = bootError;
       _booting = false;
     });
+    if (resumed) {
+      unawaited(_refreshSplash());
+    }
+  }
+
+  Future<void> _refreshSplash() async {
+    try {
+      await _splash.refreshFromMega();
+      final state = await _splash.loadLocal();
+      if (mounted) {
+        setState(() => _splashState = state);
+      }
+    } catch (_) {}
   }
 
   Future<void> _signOut() async {
@@ -112,8 +148,25 @@ class _HotlineAppState extends State<HotlineApp> {
           ? Scaffold(
               body: Column(
                 children: [
-                  const Expanded(
-                    child: Center(child: CircularProgressIndicator()),
+                  Expanded(
+                    child: _splashState?.image == null
+                        ? const Center(child: CircularProgressIndicator())
+                        : Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.file(_splashState!.image!, fit: BoxFit.cover),
+                              Align(
+                                alignment: Alignment.bottomCenter,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Text(
+                                    _splashState!.title,
+                                    style: const TextStyle(fontSize: 28),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
@@ -126,6 +179,8 @@ class _HotlineAppState extends State<HotlineApp> {
           ? LibraryPage(
               library: _library,
               updateChecker: _updates,
+              likes: _likes,
+              splash: _splash,
               onSignOut: _signOut,
             )
           : LoginPage(

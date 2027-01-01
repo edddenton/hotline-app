@@ -52,3 +52,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Personal-use kit fonts. Do not commit Streamster or Wheel Turn.
+kit/fonts-private/*
+!kit/fonts-private/.gitkeep
+!kit/fonts-private/README.md
