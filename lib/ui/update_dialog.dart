@@ -39,7 +39,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     });
     try {
       if (Platform.isWindows) {
-        final url = widget.release.zipUrl;
+        final url = widget.release.windowsDownloadUrl;
         if (url == null) {
           throw StateError('This release has no Windows download.');
         }

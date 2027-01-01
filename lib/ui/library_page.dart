@@ -38,6 +38,7 @@ class _LibraryPageState extends State<LibraryPage> {
   String? _error;
   bool _loading = true;
   bool _syncing = false;
+  bool _sessionExpired = false;
   MagazineIssue? _opening;
   double? _progress;
   AppRelease? _availableUpdate;
@@ -87,8 +88,10 @@ class _LibraryPageState extends State<LibraryPage> {
       if (!mounted) {
         return;
       }
+      final expired = isDefinitiveAuthRejection(error);
       setState(() {
-        _error = _snapshot == null ? error.message : null;
+        _sessionExpired = expired;
+        _error = expired || _snapshot != null ? null : error.message;
         _loading = false;
         _syncing = false;
       });
@@ -190,7 +193,9 @@ class _LibraryPageState extends State<LibraryPage> {
       }
       await _refreshCachedState();
     } on MegaException catch (error) {
-      if (mounted) {
+      if (mounted && isDefinitiveAuthRejection(error)) {
+        setState(() => _sessionExpired = true);
+      } else if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(error.message)));
       }
@@ -318,6 +323,21 @@ class _LibraryPageState extends State<LibraryPage> {
                       child: const Text('View'),
                     ),
                   ],
+                ),
+              if (_sessionExpired)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text('MEGA session expired. Sign in again. Likes stay on this device.'),
+                      ),
+                      TextButton(
+                        onPressed: widget.onSignOut,
+                        child: const Text('Sign in'),
+                      ),
+                    ],
+                  ),
                 ),
               if (_syncing)
                 const Padding(

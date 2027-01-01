@@ -67,10 +67,13 @@ class LibraryService {
 
   Future<AppSettings> settings() => settingsStore.load();
 
-  Future<void> enforceCachePolicy() async {
+  Future<void> enforceCachePolicy({String? keepHandle}) async {
     final store = await cacheStore();
     final settings = await settingsStore.load();
-    await store.enforcePolicy(maxBytes: settings.cacheCapBytes);
+    await store.enforcePolicy(
+      maxBytes: settings.cacheCapBytes,
+      keepHandle: keepHandle,
+    );
   }
 
   /// Local catalog and cached covers only. Does not contact MEGA.
@@ -86,6 +89,9 @@ class LibraryService {
       await enforceCachePolicy();
       return snapshot;
     } catch (error) {
+      if (isDefinitiveAuthRejection(error)) {
+        rethrow;
+      }
       final offline = await _loadOffline();
       if (offline != null) {
         return offline;
@@ -256,7 +262,10 @@ class LibraryService {
         size: issue.issue.size,
         tempFile: temp,
       );
-      await enforceCachePolicy();
+      await enforceCachePolicy(keepHandle: issue.issue.handle);
+      if (!await committed.exists()) {
+        throw MegaException('The downloaded issue could not be kept in the cache.');
+      }
       return committed;
     } catch (error) {
       if (await temp.exists()) {
