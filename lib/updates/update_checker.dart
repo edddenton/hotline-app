@@ -9,12 +9,17 @@ class AppRelease {
     required this.notes,
     this.apkUrl,
     this.zipUrl,
+    this.setupUrl,
   });
 
   final String tag;
   final String notes;
   final String? apkUrl;
   final String? zipUrl;
+  final String? setupUrl;
+
+  /// Windows updates prefer the installer and fall back to the portable zip.
+  String? get windowsDownloadUrl => setupUrl ?? zipUrl;
 }
 
 class UpdateChecker {
@@ -49,6 +54,7 @@ class UpdateChecker {
     }
     String? apkUrl;
     String? zipUrl;
+    String? setupUrl;
     final assets = decoded['assets'];
     if (assets is List) {
       for (final asset in assets) {
@@ -62,6 +68,8 @@ class UpdateChecker {
         }
         if (name.endsWith('.apk')) {
           apkUrl = url;
+        } else if (name == 'hotline-setup.exe' || name.endsWith('.msix')) {
+          setupUrl = url;
         } else if (name.endsWith('.zip')) {
           zipUrl = url;
         }
@@ -73,6 +81,7 @@ class UpdateChecker {
       notes: notes is String ? notes.trim() : '',
       apkUrl: apkUrl,
       zipUrl: zipUrl,
+      setupUrl: setupUrl,
     );
   }
 

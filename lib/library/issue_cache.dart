@@ -52,6 +52,21 @@ class CacheUsage {
   final int issueCount;
 }
 
+/// A cached issue must start like an HTML document. Truncated downloads do not.
+Future<bool> looksLikeIssueHtml(File file) async {
+  if (!await file.exists() || await file.length() < 6) {
+    return false;
+  }
+  final raf = await file.open();
+  try {
+    final bytes = await raf.read(64);
+    final head = String.fromCharCodes(bytes).trimLeft().toLowerCase();
+    return head.startsWith('<!doctype') || head.startsWith('<html');
+  } finally {
+    await raf.close();
+  }
+}
+
 /// App-private cache for decrypted covers and issues.
 class IssueCache {
   IssueCache(this.root);
@@ -121,6 +136,12 @@ class IssueCache {
     if (!await file.exists() || await file.length() != size) {
       return null;
     }
+    if (!await looksLikeIssueHtml(file)) {
+      await file.delete();
+      entries.remove(issueKey(handle));
+      await _writeIndex(entries);
+      return null;
+    }
     return file;
   }
 
@@ -160,6 +181,7 @@ class IssueCache {
     required int maxBytes,
     Duration maxAge = const Duration(days: 7),
     DateTime? now,
+    String? keepHandle,
   }) async {
     final clock = now ?? DateTime.now();
     final entries = await _readIndex();
@@ -199,6 +221,9 @@ class IssueCache {
     for (final entry in remaining) {
       if (bytes <= maxBytes) {
         break;
+      }
+      if (keepHandle != null && entry.value.handle == keepHandle) {
+        continue;
       }
       final file = File('${root.path}/${entry.value.relativePath}');
       final size = await file.exists() ? await file.length() : 0;

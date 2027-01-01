@@ -354,7 +354,11 @@ class _ReaderPageState extends State<ReaderPage> {
           child: Scaffold(
             backgroundColor: Colors.black,
             appBar: AppBar(
-              title: Text(widget.title),
+              title: Text(
+                widget.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               backgroundColor: Colors.black,
               leading: IconButton(
                 tooltip: 'Back',

@@ -21,7 +21,7 @@ void main() {
 
   test('returns a cached issue only when handle and size match', () async {
     final part = await cache.createTempFile('issue');
-    await part.writeAsBytes(List<int>.filled(8, 7));
+    await part.writeAsString('<html>ok');
     await cache.commitIssue(
       handle: 'abc123',
       fileName: 'Issue.html',
@@ -45,11 +45,11 @@ void main() {
 
   test('evicts issues that have not been opened for 7 days', () async {
     final part = await cache.createTempFile('issue');
-    await part.writeAsBytes(List<int>.filled(4, 1));
+    await part.writeAsString('<html>old');
     await cache.commitIssue(
       handle: 'old',
       fileName: 'Old.html',
-      size: 4,
+      size: 9,
       tempFile: part,
     );
     await cache.markIssueOpened('old', now: DateTime.utc(2027, 1, 1));
@@ -58,13 +58,13 @@ void main() {
       maxBytes: 1024,
       now: DateTime.utc(2027, 1, 9),
     );
-    expect(await cache.lookupIssue('old', 4), isNull);
+    expect(await cache.lookupIssue('old', 9), isNull);
   });
 
   test('keeps a recently opened issue inside the size cap', () async {
     Future<void> store(String handle, int size) async {
       final part = await cache.createTempFile('issue');
-      await part.writeAsBytes(List<int>.filled(size, 2));
+      await part.writeAsString('<html>${'x' * (size - 6)}');
       await cache.commitIssue(
         handle: handle,
         fileName: '$handle.html',

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../mega/mega_client.dart';
@@ -63,9 +65,11 @@ class _LoginPageState extends State<LoginPage> {
       });
     } on MegaException catch (error) {
       setState(() => _error = error.message);
-    } catch (_) {
+    } catch (error) {
       setState(
-        () => _error = 'Could not sign in. Check the network and try again.',
+        () => _error = error is SocketException
+            ? 'No network connection. Connect and try again.'
+            : 'Could not sign in. Check the network and try again.',
       );
     } finally {
       if (mounted) {
