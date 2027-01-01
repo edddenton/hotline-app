@@ -17,6 +17,7 @@ OutputBaseFilename=hotline-setup
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExe}
 CloseApplications=yes
 RestartApplications=no
