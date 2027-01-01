@@ -88,7 +88,7 @@ python3 make_issue.py --photos /path/to/photos --out /path/to/out --config /path
 
 The build also writes a browsable folder issue (`index.html` and supporting files). The app does not use that folder copy.
 
-If the build stops with `jinja2.exceptions.TemplateSyntaxError: Missing end of comment tag`, the kit template has a CSS `{#` that Jinja reads as a comment. That was fixed in the handover change. Use the current `kit/engine/hotline-template.html` from this repository.
+If the build stops with `jinja2.exceptions.TemplateSyntaxError: Missing end of comment tag`, the kit template has a CSS `{#` that Jinja reads as a comment. In CSS, write `{ #hl-lightbox` with a space after the brace. Use the current `kit/engine/hotline-template.html` from this repository. That template includes the 1.1 tag tray.
 
 Check the sidecar before upload. It should look like:
 
@@ -202,7 +202,11 @@ A bot or helper may read likes to learn what the owner liked. That taste profile
 
 - Download and read the `.likes.json` files.
 - Treat `liked: true` as a like, and `liked: false` as an unlike.
+- A 1.1 likes entry may also contain `tags` and `negatives`. Each choice has `on` and `ts`, and may have `details`.
+- Prefer `/Hotline/app/taste-profile.json` and `taste-profile.md` when they exist. They are rebuilt by the app from likes and tags.
+- Tag meanings live in `/Hotline/app/tags.json`, or in the app defaults if that file is missing.
 - Use `shown` to see which photos were in the issue.
+- Newly built issues include the tag tray. The app also adds the tray to older issues when they are opened in Hotline 1.1.
 - Never edit, replace, merge, or delete a likes file.
 - Never upload a likes file.
 

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library/issue_matcher.dart';
 import '../library/library_service.dart';
 import '../likes/likes_controller.dart';
+import '../likes/tag_store.dart';
 import '../splash/splash_store.dart';
 import '../mega/mega_models.dart';
 import '../updates/update_checker.dart';
@@ -24,6 +25,7 @@ class LibraryPage extends StatefulWidget {
     required this.updateChecker,
     required this.likes,
     required this.splash,
+    required this.tags,
     required this.onSignOut,
   });
 
@@ -31,6 +33,7 @@ class LibraryPage extends StatefulWidget {
   final UpdateChecker updateChecker;
   final LikesController likes;
   final SplashStore splash;
+  final TagStore tags;
   final Future<void> Function() onSignOut;
 
   @override
@@ -189,6 +192,7 @@ class _LibraryPageState extends State<LibraryPage> {
             issueName: issue.baseName,
             likes: widget.likes,
             splash: widget.splash,
+            tags: widget.tags,
           ),
         ),
       );
@@ -283,6 +287,8 @@ class _LibraryPageState extends State<LibraryPage> {
           onCheckForUpdates: () => _checkForUpdates(manual: true),
           onClearSplash: widget.splash.clearSplash,
           onOpenDiagnostics: () => showMegaDiagnostics(context, widget.library.client),
+          tags: widget.tags,
+          likesDirectory: widget.likes.directory,
         ),
       ),
     );

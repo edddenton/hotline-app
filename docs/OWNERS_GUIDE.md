@@ -81,6 +81,20 @@ If two devices like photos in the same issue, the app merges the files. For each
 
 Do not edit likes files by hand. Bots that curate issues may read them, but must not change them. See [PUBLISHING_GUIDE.md](PUBLISHING_GUIDE.md).
 
+## Tags
+
+A plain like is still one tap on the heart. After you like a photo, a slim tray slides up from the bottom with optional tags: Pose, Face, Expression, Body, Feet, Angle, Setting, and Outfit. Tap a tag to pick it. Body and Feet open a smaller row of details. Tap the tag again to clear it.
+
+**Not quite** switches the tray to reasons a photo did not work. A long-press on the heart opens that negative tray without liking the photo, so a skipped photo can still get a reason.
+
+The tray hides when you swipe to the next photo, or after a few seconds with no taps. A tagged photo shows a small count beside its heart. Tap the count to open the tray again. Unliking a photo removes its positive tags and keeps any negative tags.
+
+On a PC, `T` opens the positive tray and `N` opens the negative tray while a photo is enlarged.
+
+Tag names and the longer explanations live in `/Hotline/app/tags.json` on MEGA. If that file is missing, the app uses its built-in list. You can upload an edited `tags.json` to change a label or an explainer without updating the app. Keep each `id` the same, or old tags will no longer match.
+
+Settings has **Your taste**, a short read-only summary, and **Rebuild taste profile**. The app also rebuilds that profile after startup sync. The profile is written to `/Hotline/app/taste-profile.json` and `taste-profile.md`. Do not edit those files.
+
 ## Splash
 
 The splash is the picture shown while the app starts and syncs.
@@ -111,7 +125,7 @@ The picture is a preview of the Settings screen. The real screen uses the same l
 - **Clear splash** removes the splash picture.
 - **Sign out** clears the saved session and the local cache.
 
-The version and build number are shown in Settings and on the login screen. The current release line is `v1.0.0 (build 28)` until the next release.
+The version and build number are shown in Settings and on the login screen. The current release line is `v1.1.0 (build 29)` until the next release.
 
 ## Offline
 

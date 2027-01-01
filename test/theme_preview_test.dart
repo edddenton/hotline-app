@@ -163,7 +163,16 @@ class _SettingsPreview extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton(onPressed: () {}, child: const Text('Clear cache')),
             const SizedBox(height: 24),
-            const Text('v1.0.0 (build 28)'),
+            const Text('Your taste'),
+            const SizedBox(height: 8),
+            const Text('No taste profile yet. Like and tag a few photos, then rebuild.'),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () {},
+              child: const Text('Rebuild taste profile'),
+            ),
+            const SizedBox(height: 24),
+            const Text('v1.1.0 (build 29)'),
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: () {},

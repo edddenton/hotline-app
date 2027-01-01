@@ -8,18 +8,18 @@ Do not tag a release from an unmerged branch.
 
 Hotline uses a version name and a build number.
 
-- Version name: `1.0.0`
-- Build number: `28`
-- Git tag: `v1.0.0`
+- Version name: `1.1.0`
+- Build number: `29`
+- Git tag: `v1.1.0`
 
 The next release must use a higher build number, and normally a higher version name. Android uses the build number to decide that an APK is newer. The Windows installer version comes from the tag: the workflow passes the tag without the leading `v` to `windows/hotline.iss` as `MyAppVersion`.
 
 Update both files so they match:
 
-- `pubspec.yaml`: `version: 1.0.0+28`
+- `pubspec.yaml`: `version: 1.1.0+29`
 - `lib/app_version.dart`: `versionName` and `buildNumber`
 
-Also update any test that expects the visible label, currently `v1.0.0 (build 28)`:
+Also update any test that expects the visible label, currently `v1.1.0 (build 29)`:
 
 - `test/version_label_test.dart`
 - `test/mega_diagnostics_test.dart`
@@ -27,7 +27,7 @@ Also update any test that expects the visible label, currently `v1.0.0 (build 28
 
 Update the tag example in the root `README.md`.
 
-Add release notes at `docs/release-notes/<tag>.md`, for example `docs/release-notes/v1.0.0.md`. The publish job reads that file. If it is missing, the release job fails.
+Add release notes at `docs/release-notes/<tag>.md`, for example `docs/release-notes/v1.1.0.md`. The publish job reads that file. If it is missing, the release job fails.
 
 ## 2. Check the tree
 
@@ -73,8 +73,8 @@ git pull origin main
 3. Create and push the tag:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 Use the real new tag, not an older example tag.

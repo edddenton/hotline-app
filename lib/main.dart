@@ -10,6 +10,7 @@ import 'dart:async';
 
 import 'library/library_service.dart';
 import 'likes/likes_controller.dart';
+import 'likes/tag_store.dart';
 import 'splash/splash_store.dart';
 import 'mega/mega_client.dart';
 import 'mega/mega_tree_cache.dart';
@@ -49,6 +50,7 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
   late final LibraryService _library;
   late final UpdateChecker _updates;
   late final LikesController _likes;
+  late final TagStore _tags;
   late final SplashStore _splash;
   SplashState? _splashState;
   bool _servicesReady = false;
@@ -110,6 +112,10 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
     _likes = LikesController(
       client: _client,
       directory: Directory('${support.path}/hotline-likes'),
+    );
+    _tags = TagStore(
+      client: _client,
+      directory: Directory('${support.path}/hotline-tags'),
     );
     _splash = SplashStore(
       client: _client,
@@ -238,6 +244,7 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
       syncOk = false;
       debugPrint('Hotline startup: likes heal failed: $error');
     }
+    unawaited(_rebuildTasteQuietly());
     if (syncOk) {
       _startupSyncDone = true;
     }
@@ -250,6 +257,18 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
     debugPrint('Hotline startup: splash sync ${watch.elapsedMilliseconds} ms, image=${state.image != null}');
     if (mounted) {
       setState(() => _splashState = state);
+    }
+  }
+
+  Future<void> _rebuildTasteQuietly() async {
+    try {
+      final splash = await _splash.loadLocal();
+      await _tags.rebuild(
+        likesDirectory: _likes.directory,
+        splashPhotoId: splash.pointer?.photoId,
+      );
+    } catch (error) {
+      debugPrint('Hotline taste profile rebuild skipped: $error');
     }
   }
 
@@ -363,6 +382,7 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
               updateChecker: _updates,
               likes: _likes,
               splash: _splash,
+              tags: _tags,
               onSignOut: _signOut,
             )
           : LoginPage(
