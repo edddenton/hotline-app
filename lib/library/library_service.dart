@@ -73,6 +73,9 @@ class LibraryService {
     await store.enforcePolicy(maxBytes: settings.cacheCapBytes);
   }
 
+  /// Local catalog and cached covers only. Does not contact MEGA.
+  Future<LibrarySnapshot?> loadCached() => _loadOffline();
+
   Future<LibrarySnapshot> load({bool refresh = false}) async {
     try {
       if (refresh || !client.isLoggedIn) {

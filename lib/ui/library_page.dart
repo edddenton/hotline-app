@@ -37,6 +37,7 @@ class _LibraryPageState extends State<LibraryPage> {
   LibrarySnapshot? _snapshot;
   String? _error;
   bool _loading = true;
+  bool _syncing = false;
   MagazineIssue? _opening;
   double? _progress;
   AppRelease? _availableUpdate;
@@ -45,13 +46,28 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   void initState() {
     super.initState();
-    _reload();
+    unawaited(_showCachedThenSync());
     _checkForUpdates(manual: false);
+  }
+
+  Future<void> _showCachedThenSync() async {
+    final cached = await widget.library.loadCached();
+    if (cached != null && mounted) {
+      setState(() {
+        _snapshot = cached;
+        _loading = false;
+      });
+    }
+    for (var attempt = 0; attempt < 40 && !widget.library.client.isLoggedIn; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    await _reload();
   }
 
   Future<void> _reload() async {
     setState(() {
-      _loading = true;
+      _syncing = _snapshot != null;
+      _loading = _snapshot == null;
       _error = null;
     });
     try {
@@ -62,6 +78,7 @@ class _LibraryPageState extends State<LibraryPage> {
       setState(() {
         _snapshot = snapshot;
         _loading = false;
+        _syncing = false;
       });
       _scheduleOfflineRetry();
       unawaited(_followSplash(snapshot));
@@ -71,16 +88,18 @@ class _LibraryPageState extends State<LibraryPage> {
         return;
       }
       setState(() {
-        _error = error.message;
+        _error = _snapshot == null ? error.message : null;
         _loading = false;
+        _syncing = false;
       });
     } catch (_) {
       if (!mounted) {
         return;
       }
       setState(() {
-        _error = 'Could not load the issue folder.';
+        _error = _snapshot == null ? 'Could not load the issue folder.' : null;
         _loading = false;
+        _syncing = false;
       });
     }
   }
@@ -299,6 +318,11 @@ class _LibraryPageState extends State<LibraryPage> {
                       child: const Text('View'),
                     ),
                   ],
+                ),
+              if (_syncing)
+                const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Text('Syncing with MEGA…'),
                 ),
               if (_snapshot?.offline == true)
                 const Padding(
