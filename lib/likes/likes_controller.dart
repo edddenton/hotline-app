@@ -121,7 +121,7 @@ class LikesController {
     if (!client.isLoggedIn) {
       return;
     }
-    await client.refreshNodes();
+    await client.refreshNodes(force: true);
     final root = client.resolvePath('/Hotline/likes');
     if (root == null || !root.isFolder) {
       return;
@@ -196,7 +196,7 @@ class LikesController {
   }
 
   Future<_RemoteLikes> _readRemote(String year, String issue) async {
-    await client.refreshNodes();
+    await client.refreshNodes(force: true);
     final folder = client.resolvePath('/Hotline/likes/$year');
     if (folder == null) {
       return const _RemoteLikes(copies: 0, unread: 0, complete: true);

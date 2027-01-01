@@ -49,6 +49,7 @@ class _HotlineAppState extends State<HotlineApp> {
   bool _booting = true;
   bool _signedIn = false;
   bool _splashVisible = false;
+  String _splashStatus = 'Syncing with Mega…';
   String? _bootError;
 
   @override
@@ -98,9 +99,10 @@ class _HotlineAppState extends State<HotlineApp> {
       });
       debugPrint('Hotline startup: cached library shown in ${started.elapsedMilliseconds} ms');
       if (_splashVisible) {
-        unawaited(_hideSplashAfterMinimum());
+        unawaited(_holdSplashUntilStartupSync());
+      } else {
+        unawaited(_resumeInBackground());
       }
-      unawaited(_resumeInBackground());
       return;
     }
 
@@ -128,9 +130,11 @@ class _HotlineAppState extends State<HotlineApp> {
     });
   }
 
-  Future<void> _hideSplashAfterMinimum() async {
-    await Future<void>.delayed(const Duration(milliseconds: 1500));
-    if (mounted) {
+  Future<void> _holdSplashUntilStartupSync() async {
+    final cap = Future<void>.delayed(const Duration(seconds: 20));
+    final sync = _resumeInBackground();
+    await Future.any<void>([sync, cap]);
+    if (mounted && _splashVisible) {
       setState(() => _splashVisible = false);
     }
   }
@@ -138,6 +142,16 @@ class _HotlineAppState extends State<HotlineApp> {
   Future<void> _resumeInBackground() async {
     final watch = Stopwatch()..start();
     try {
+      if (_splashVisible) {
+        final online = await _client.canReachMega();
+        debugPrint('Hotline startup: MEGA reachability ${watch.elapsedMilliseconds} ms, online=$online');
+        if (!online) {
+          if (mounted) {
+            setState(() => _splashStatus = 'Offline, showing saved issues');
+          }
+          return;
+        }
+      }
       final resumed = await _client.resumeSession();
       debugPrint('Hotline startup: MEGA session restore ${watch.elapsedMilliseconds} ms, resumed=$resumed');
       if (!resumed) {
@@ -149,6 +163,8 @@ class _HotlineAppState extends State<HotlineApp> {
       debugPrint('Hotline startup: MEGA session restore failed after ${watch.elapsedMilliseconds} ms');
       if (isDefinitiveAuthRejection(error)) {
         await _signOut();
+      } else if (mounted && _splashVisible) {
+        setState(() => _splashStatus = 'Offline, showing saved issues');
       }
     }
   }
@@ -226,10 +242,13 @@ class _HotlineAppState extends State<HotlineApp> {
                   Align(
                     alignment: Alignment.bottomCenter,
                     child: Padding(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.only(bottom: 28),
                       child: Text(
-                        _splashState!.title,
-                        style: const TextStyle(fontSize: 28),
+                        _splashStatus,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   ),
