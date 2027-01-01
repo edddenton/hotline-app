@@ -56,8 +56,8 @@ class LikesFile {
       }
     }
     return LikesFile(
-      issue: json['issue'] as String? ?? '',
-      year: json['year'] as String? ?? '',
+      issue: json['issue']?.toString() ?? '',
+      year: json['year']?.toString() ?? '',
       shown: shown,
       likes: likes,
     );

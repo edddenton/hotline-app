@@ -157,7 +157,14 @@ class _HotlineAppState extends State<HotlineApp> {
     final watch = Stopwatch()..start();
     try {
       await _splash.refreshFromMega();
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('Hotline startup: settings sync failed: $error');
+    }
+    try {
+      await _likes.healDuplicates();
+    } catch (error) {
+      debugPrint('Hotline startup: likes heal failed: $error');
+    }
     var state = await _splash.loadLocal();
     final pointer = state.pointer;
     if (state.image == null && pointer != null) {
