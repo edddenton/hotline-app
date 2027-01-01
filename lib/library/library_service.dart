@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
@@ -7,6 +8,7 @@ import '../mega/mega_models.dart';
 import '../settings/app_settings.dart';
 import 'issue_cache.dart';
 import 'issue_matcher.dart';
+import 'issue_sort.dart';
 import 'library_catalog.dart';
 
 class LibrarySnapshot {
@@ -107,7 +109,7 @@ class LibraryService {
               createdAt: node.createdAt,
             ),
           );
-      issues.addAll(matchIssues(files, year: year));
+      issues.addAll(await _applyMeta(matchIssues(files, year: year)));
     }
     issues.sort(compareIssues);
     return _snapshotFor(issues, offline: false);
@@ -170,6 +172,45 @@ class LibraryService {
       cachedHandles: cached,
       offline: offline,
     );
+  }
+
+  Future<List<MagazineIssue>> _applyMeta(List<MagazineIssue> issues) async {
+    final updated = <MagazineIssue>[];
+    for (final issue in issues) {
+      final metaFile = issue.meta;
+      if (metaFile == null) {
+        updated.add(issue);
+        continue;
+      }
+      try {
+        final node = client.nodeByHandle(metaFile.handle);
+        if (node == null) {
+          updated.add(issue);
+          continue;
+        }
+        final decoded = jsonDecode(await client.downloadTextFile(node));
+        if (decoded is! Map) {
+          updated.add(issue);
+          continue;
+        }
+        final meta = decoded.map((key, value) => MapEntry(key.toString(), value));
+        final fileDate =
+            issue.issue.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        updated.add(
+          issue.copyWith(
+            title: titleFromIssueMeta(meta),
+            sortDate: issueSortDate(
+              name: issue.baseName,
+              fileDate: fileDate,
+              metaDate: dateFromIssueMeta(meta),
+            ),
+          ),
+        );
+      } catch (_) {
+        updated.add(issue);
+      }
+    }
+    return updated;
   }
 
   String coverKey(MagazineIssue issue) => _coverKey(issue);

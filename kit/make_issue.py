@@ -221,6 +221,19 @@ def fmt_dates(cfg):
     return long, mono
 
 
+def write_issue_meta(destination, *, date, title, studio, model, set_name, callback, photo_count):
+    payload = {
+        "date": date,
+        "title": title,
+        "studio": studio,
+        "model": model,
+        "set": set_name,
+        "callback": bool(callback),
+        "photoCount": int(photo_count),
+    }
+    destination.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
 def write_cover_jpeg(source, destination):
     from PIL import Image
     image = Image.open(source).convert("RGB")
@@ -387,17 +400,38 @@ def main(argv=None):
                              toc_sub=str(cfg.get("toc_sub", "") or ""), toc_note=str(cfg.get("toc_note", "") or ""),
                              pdf=args.pdf, png=args.png, pdf_name=pdf_name)
     write_cover_jpeg(cover_path, out / f"{out.name}.cover.jpg")
+    issue_date = cfg.get("date")
+    if isinstance(issue_date, (datetime.date, datetime.datetime)):
+        issue_date = issue_date.isoformat()[:10]
+    elif issue_date:
+        issue_date = str(issue_date)
+    else:
+        issue_date = datetime.date.today().isoformat()
+    photo_count = 1 + sum(len(b["photos"]) for b in final_blocks)
+    meta_args = dict(
+        date=issue_date,
+        title=str(issue.get("title") or title),
+        studio=studio,
+        model=model,
+        set_name=set_name,
+        callback=issue["callback"],
+        photo_count=photo_count,
+    )
+    write_issue_meta(out / f"{out.name}.meta.json", **meta_args)
     if args.single_file:
         sys.path.insert(0, str(KIT_DIR / "tools"))
         from inline_single_file import inline
         inline(out / "index.html", out / "issue-single-file.html")
         write_cover_jpeg(cover_path, out / "issue-single-file.cover.jpg")
+        write_issue_meta(out / "issue-single-file.meta.json", **meta_args)
     total = 1 + sum(len(b["photos"]) for b in final_blocks)
     print(f"Built {out / 'index.html'}  ({pages} pages, {total} photos, {len(final_blocks)} blocks)")
     if pdf:
         print(f"PDF: {pdf}")
     if args.single_file:
         print(f"Single file: {out / 'issue-single-file.html'}")
+        print(f"Cover: {out / 'issue-single-file.cover.jpg'}")
+        print(f"Meta: {out / 'issue-single-file.meta.json'}")
 
 
 if __name__ == "__main__":
