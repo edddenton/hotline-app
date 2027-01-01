@@ -278,6 +278,7 @@ class _LibraryPageState extends State<LibraryPage> {
           onSignOut: widget.onSignOut,
           onCheckForUpdates: () => _checkForUpdates(manual: true),
           onClearSplash: widget.splash.clearSplash,
+          onOpenDiagnostics: () => showMegaDiagnostics(context, widget.library.client),
         ),
       ),
     );

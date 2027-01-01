@@ -2,7 +2,7 @@ import '../app_version.dart';
 
 /// In-memory MEGA API trace that never stores credential or session values.
 class MegaDiagnostics {
-  MegaDiagnostics({this.maxEvents = 40});
+  MegaDiagnostics({this.maxEvents = 200});
 
   final int maxEvents;
   final List<String> _events = [];

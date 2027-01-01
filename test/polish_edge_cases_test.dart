@@ -113,7 +113,7 @@ void main() {
 
   test('Windows updates prefer the installer over the portable zip', () {
     const release = AppRelease(
-      tag: 'v0.5.2',
+      tag: 'v0.5.3',
       notes: '',
       zipUrl: 'https://example.test/hotline-windows.zip',
       setupUrl: 'https://example.test/hotline-setup.exe',

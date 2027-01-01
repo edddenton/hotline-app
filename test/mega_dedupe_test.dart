@@ -253,7 +253,7 @@ class FakeMega {
     _server!.listen(_serve);
     final root = _add(type: 2, name: 'Cloud Drive', parent: null);
     _add(type: 3, name: 'Inbox', parent: null);
-    _add(type: 4, name: 'Rubbish Bin', parent: null, handle: 'trashbin');
+    _add(type: 4, name: 'Rubbish Bin', parent: '!', handle: 'trashbin');
     final hotline = _add(type: 1, name: 'Hotline', parent: root.handle);
     final likes = _add(type: 1, name: 'likes', parent: hotline.handle);
     _add(type: 1, name: '2027', parent: likes.handle);
