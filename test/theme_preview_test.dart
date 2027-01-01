@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotline/theme/call_log_background.dart';
 import 'package:hotline/theme/hiatus_text.dart';
+import 'package:hotline/theme/hotline_logo.dart';
 import 'package:hotline/theme/hotline_theme.dart';
 import 'package:hotline/ui/splash_sync_status.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +47,7 @@ Future<void> _loadFonts() async {
 
   await load('Michroma', 'assets/fonts/Michroma-Regular.ttf');
   await load('Inter Tight', 'assets/fonts/InterTight-Variable.ttf');
+  await load('MaterialIcons', 'fonts/MaterialIcons-Regular.otf');
   await HiatusFace.load();
 }
 
@@ -79,7 +81,8 @@ class _LibraryPreview extends StatelessWidget {
     return CallLogBackground(
       child: Scaffold(
         appBar: AppBar(
-          title: const HotlineLogo(height: 26),
+          toolbarHeight: 64,
+          title: const HotlineLogo(height: 58),
           actions: const [
             Icon(Icons.refresh),
             SizedBox(width: 12),
@@ -151,7 +154,7 @@ class _SettingsPreview extends StatelessWidget {
               child: const Text('Check for updates'),
             ),
             const SizedBox(height: 12),
-            const Text('v0.6.0 (build 26)'),
+            const Text('v0.6.1 (build 27)'),
           ],
         ),
       ),
@@ -176,21 +179,27 @@ class _SplashPreview extends StatelessWidget {
             ),
           ),
         ),
-        const Align(
-          alignment: Alignment.topCenter,
+        const Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xE0060212), Color(0x00000000)],
+                colors: [Color(0x99000000), Color(0x00000000)],
               ),
             ),
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: EdgeInsets.only(top: 12, bottom: 36),
-                child: HotlineLogo(height: 42),
+                padding: EdgeInsets.only(top: 10, bottom: 48),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: 1,
+                  child: HotlineLogo(height: 108),
+                ),
               ),
             ),
           ),

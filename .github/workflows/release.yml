@@ -92,6 +92,13 @@ jobs:
             exit 1
           fi
           echo "APK signing certificate SHA-256 matches the release certificate."
+      - name: Verify Material icon font is bundled
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          unzip -l "$apk" | grep -q "assets/flutter_assets/fonts/MaterialIcons-Regular.otf"
+          unzip -p "$apk" assets/flutter_assets/FontManifest.json | grep -q "MaterialIcons"
+          echo "MaterialIcons font is bundled in the release APK."
       - name: Delete signing files
         if: always()
         run: |

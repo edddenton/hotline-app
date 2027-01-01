@@ -13,6 +13,7 @@ import 'reader_page.dart';
 import 'settings_page.dart';
 import '../theme/call_log_background.dart';
 import '../theme/hiatus_text.dart';
+import '../theme/hotline_logo.dart';
 import '../theme/hotline_theme.dart';
 import 'update_dialog.dart';
 
@@ -295,7 +296,8 @@ class _LibraryPageState extends State<LibraryPage> {
     return CallLogBackground(
       child: Scaffold(
       appBar: AppBar(
-        title: const HotlineLogo(height: 26),
+        toolbarHeight: 64,
+        title: const HotlineLogo(height: 58),
         actions: [
           IconButton(
             tooltip: 'Refresh',

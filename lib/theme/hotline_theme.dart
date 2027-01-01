@@ -30,6 +30,11 @@ ThemeData hotlineTheme() {
       foregroundColor: HotlineColors.chrome,
       elevation: 0,
       scrolledUnderElevation: 0,
+      toolbarHeight: 64,
+    ),
+    iconTheme: const IconThemeData(
+      color: HotlineColors.chrome,
+      size: 24,
     ),
     cardTheme: CardThemeData(
       color: HotlineColors.card,
