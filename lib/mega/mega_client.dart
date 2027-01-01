@@ -54,6 +54,7 @@ class MegaClient {
        _apiCall = apiCall;
 
   static const _apiRoot = 'https://g.api.mega.co.nz/cs';
+  static const issuesRoot = '/Hotline/issues';
   static const issuesPath = '/Hotline/issues/2027';
 
   final SessionStore _sessionStore;

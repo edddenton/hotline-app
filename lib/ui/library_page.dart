@@ -3,17 +3,22 @@ import 'package:material_ui/material_ui.dart';
 import '../library/issue_matcher.dart';
 import '../library/library_service.dart';
 import '../mega/mega_models.dart';
+import '../updates/update_checker.dart';
 import 'diagnostics.dart';
 import 'reader_page.dart';
+import 'settings_page.dart';
+import 'update_dialog.dart';
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({
     super.key,
     required this.library,
+    required this.updateChecker,
     required this.onSignOut,
   });
 
   final LibraryService library;
+  final UpdateChecker updateChecker;
   final Future<void> Function() onSignOut;
 
   @override
@@ -26,11 +31,13 @@ class _LibraryPageState extends State<LibraryPage> {
   bool _loading = true;
   MagazineIssue? _opening;
   double? _progress;
+  AppRelease? _availableUpdate;
 
   @override
   void initState() {
     super.initState();
     _reload();
+    _checkForUpdates(manual: false);
   }
 
   Future<void> _reload() async {
@@ -66,6 +73,44 @@ class _LibraryPageState extends State<LibraryPage> {
     }
   }
 
+  Future<void> _checkForUpdates({required bool manual}) async {
+    try {
+      final settings = await widget.library.settings();
+      final now = DateTime.now();
+      if (!manual &&
+          !shouldCheckForUpdates(
+            lastCheckMs: settings.lastUpdateCheckMs,
+            now: now,
+          )) {
+        return;
+      }
+      final release = await widget.updateChecker.latestNewerRelease();
+      settings.lastUpdateCheckMs = now.millisecondsSinceEpoch;
+      await widget.library.settingsStore.save(settings);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _availableUpdate = release);
+      if (release != null && manual) {
+        await showUpdateDialog(
+          context: context,
+          release: release,
+          checker: widget.updateChecker,
+        );
+      } else if (release == null && manual) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Hotline is up to date.')),
+        );
+      }
+    } catch (_) {
+      if (manual && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not check for updates.')),
+        );
+      }
+    }
+  }
+
   Future<void> _open(MagazineIssue issue) async {
     final cached = await widget.library.isIssueCached(issue);
     if (!mounted) {
@@ -93,9 +138,6 @@ class _LibraryPageState extends State<LibraryPage> {
       if (!mounted) {
         return;
       }
-      // Drop the overlay before the reader covers the grid. Leaving it up
-      // until this method returns keeps a 100% download card over the grid
-      // after the reader is closed, while the library refresh is still running.
       setState(() {
         _opening = null;
         _progress = null;
@@ -137,8 +179,21 @@ class _LibraryPageState extends State<LibraryPage> {
         return;
       }
       setState(() => _snapshot = snapshot);
-    } catch (_) {
-      // The grid stays usable if the cached badge cannot be refreshed.
+    } catch (_) {}
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsPage(
+          library: widget.library,
+          onSignOut: widget.onSignOut,
+          onCheckForUpdates: () => _checkForUpdates(manual: true),
+        ),
+      ),
+    );
+    if (mounted) {
+      await _refreshCachedState();
     }
   }
 
@@ -153,23 +208,46 @@ class _LibraryPageState extends State<LibraryPage> {
             onPressed: _loading ? null : _reload,
             icon: const Icon(Icons.refresh),
           ),
-          TextButton(
-            onPressed: () async {
-              await widget.onSignOut();
-            },
-            child: const Text('Sign out'),
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: _openSettings,
+            icon: const Icon(Icons.settings),
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 8, top: 4),
-          child: VersionLabel(client: widget.library.client),
-        ),
-      ),
       body: Stack(
         children: [
-          RefreshIndicator(onRefresh: _reload, child: _buildBody()),
+          Column(
+            children: [
+              if (_availableUpdate != null)
+                MaterialBanner(
+                  content: Text('Hotline ${_availableUpdate!.tag} is available.'),
+                  actions: [
+                    TextButton(
+                      onPressed: () {
+                        showUpdateDialog(
+                          context: context,
+                          release: _availableUpdate!,
+                          checker: widget.updateChecker,
+                        );
+                      },
+                      child: const Text('View'),
+                    ),
+                  ],
+                ),
+              if (_snapshot?.offline == true)
+                const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Text('Showing the saved library. You are offline.'),
+                ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _reload,
+                  child: _buildBody(),
+                ),
+              ),
+            ],
+          ),
           if (_opening != null)
             ColoredBox(
               color: Colors.black54,
@@ -233,7 +311,7 @@ class _LibraryPageState extends State<LibraryPage> {
           Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'No issues found in /Hotline/issues/2027/.',
+              'No issues found in /Hotline/issues/.',
               textAlign: TextAlign.center,
             ),
           ),
@@ -241,49 +319,99 @@ class _LibraryPageState extends State<LibraryPage> {
       );
     }
 
-    return GridView.builder(
-      padding: const EdgeInsets.all(16),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 280,
-        childAspectRatio: 0.72,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-      ),
-      itemCount: snapshot.issues.length,
-      itemBuilder: (context, index) {
-        final issue = snapshot.issues[index];
-        final cover = snapshot.covers[issue.baseName];
-        final cached = snapshot.cachedHandles.contains(issue.issue.handle);
-        return InkWell(
-          onTap: _opening == null ? () => _open(issue) : null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1C1C1C),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: cover == null
-                      ? const Center(child: Icon(Icons.menu_book, size: 48))
-                      : ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.file(cover, fit: BoxFit.cover),
-                        ),
-                ),
+    return CustomScrollView(
+      slivers: [
+        for (final year in snapshot.years) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(
+                year.isEmpty ? 'Issues' : year,
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-              const SizedBox(height: 8),
-              Text(issue.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-              if (cached)
-                const Text(
-                  'Cached',
-                  style: TextStyle(color: Colors.white54, fontSize: 12),
-                ),
-            ],
+            ),
           ),
-        );
-      },
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 280,
+                childAspectRatio: 0.72,
+                crossAxisSpacing: 16,
+                mainAxisSpacing: 16,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final issues = snapshot.issues
+                      .where((issue) => issue.year == year)
+                      .toList();
+                  return _issueTile(snapshot, issues[index]);
+                },
+                childCount: snapshot.issues
+                    .where((issue) => issue.year == year)
+                    .length,
+              ),
+            ),
+          ),
+        ],
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      ],
     );
+  }
+
+  Widget _issueTile(LibrarySnapshot snapshot, MagazineIssue issue) {
+    final cover = snapshot.covers[widget.library.coverKey(issue)];
+    final cached = snapshot.cachedHandles.contains(issue.issue.handle);
+    return InkWell(
+      onTap: _opening == null ? () => _open(issue) : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFF1C1C1C),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: cover == null
+                  ? const Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.menu_book, size: 48),
+                          SizedBox(height: 8),
+                          Text('No cover'),
+                        ],
+                      ),
+                    )
+                  : ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(cover, fit: BoxFit.cover),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(issue.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+          Text(
+            _dateLabel(issue.sortDate),
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
+          ),
+          if (cached)
+            const Text(
+              'Cached',
+              style: TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _dateLabel(DateTime date) {
+    if (date.millisecondsSinceEpoch == 0) {
+      return '';
+    }
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '${date.year}-$month-$day';
   }
 }
