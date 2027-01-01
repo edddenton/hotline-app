@@ -16,6 +16,8 @@ import 'mega/mega_tree_cache.dart';
 import 'mega/mega_models.dart';
 import 'settings/app_settings.dart';
 import 'ui/diagnostics.dart';
+import 'theme/hiatus_text.dart';
+import 'theme/hotline_theme.dart';
 import 'ui/splash_sync_status.dart';
 import 'ui/library_page.dart';
 import 'ui/login_page.dart';
@@ -23,6 +25,7 @@ import 'updates/update_checker.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(HiatusFace.load());
   if (Platform.isWindows) {
     final support = await getApplicationSupportDirectory();
     await WebviewController.initializeEnvironment(
@@ -286,21 +289,32 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
     return MaterialApp(
       title: 'Hotline',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFC9A227),
-          brightness: Brightness.dark,
-        ),
-        scaffoldBackgroundColor: const Color(0xFF101010),
-        useMaterial3: true,
-      ),
+      theme: hotlineTheme(),
       home: _splashVisible && _splashState?.image != null
           ? Scaffold(
               body: Stack(
                 fit: StackFit.expand,
                 children: [
                   Image.file(_splashState!.image!, fit: BoxFit.cover),
+                  const Align(
+                    alignment: Alignment.topCenter,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xE0060212), Color(0x00000000)],
+                        ),
+                      ),
+                      child: SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: EdgeInsets.only(top: 12, bottom: 36),
+                          child: HotlineLogo(height: 42),
+                        ),
+                      ),
+                    ),
+                  ),
                   SplashSyncStatus(status: _splashStatus),
                 ],
               ),
