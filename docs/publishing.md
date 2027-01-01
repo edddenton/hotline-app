@@ -14,19 +14,19 @@ python3 make_issue.py --photos /path/to/photos --out /path/to/out --config issue
 
 ## Config
 
-`issue.yaml` can set:
+Set these in `issue.yaml`:
 
 - `studio`, `model`, and `set`, which become the photo ID prefix
-- `callback: true` to show **Set as splash** in the lightbox
-- the existing title, date, cover, and block fields
+- `callback: true` on a Callback issue, which shows **Set as splash** in the lightbox
+- `title`, `date`, and optionally `cover` and `blocks`
+
+A Callback issue needs `callback: true`. The other fields have defaults, but photo IDs are only stable when `studio`, `model`, and `set` are set.
 
 Each photo ID is `studio/model/set/NN`, using the magazine photo number.
 
 ## Fonts
 
-OFL fonts in `kit/fonts/hotline/` may be redistributed with `OFL.txt`.
-
-Streamster and Wheel Turn are personal-use fonts. They are not in this repository. Issue builds do not need them, because display text is drawn from `kit/engine/hotline-assets/glyphs.json`. To regenerate those outlines, put the two font files in `kit/fonts-private/` and run `python3 tools/build_glyphs.py`.
+Display text is drawn from the committed outlines in `kit/engine/hotline-assets/glyphs.json`, so a normal issue build does not need the Hiatus font file. Michroma and the other OFL fonts are in the repo. See `kit/FONTS.md` for sources, licenses, and how to regenerate the outlines.
 
 ## Likes and settings files
 

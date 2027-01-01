@@ -1,14 +1,29 @@
-"""Display text drawn as inline SVG outlines (Streamster, Wheel Turn) so no font files ship with the HTML or PDF.
-Glyph data: engine/hotline-assets/glyphs.json (made by tools/build_glyphs.py from the private fonts).
-Usage in Jinja:  {{ dsp("Call Log", "streamster", wrap=14) }}  then size it with CSS font-size on the .dsp element
+"""Display text drawn as inline SVG outlines (Hiatus, Michroma) so no font files ship with the HTML or PDF.
+Glyph data: engine/hotline-assets/glyphs.json (made by tools/build_glyphs.py).
+Usage in Jinja:  {{ dsp("Call Log", "hiatus", wrap=14) }}  then size it with CSS font-size on the .dsp element
 (the svg is width: calc(var(--ew) * 1em), so 1em = the font size; max-width:100% shrinks it on phones).
   wrap   = max line width in em (greedy-balanced line breaks); None = one line
   track  = letter spacing in em      lh = line height in em (multi-line)      align = left|center|right
 """
 import json
+import unicodedata
 from functools import lru_cache
 from pathlib import Path
 from markupsafe import Markup, escape
+
+# Close stand-ins for characters a display font may lack. Hiatus has no curly quotes, dashes, or accents.
+_STANDINS = {
+    "\u2013": "-",
+    "\u2014": "-",
+    "\u2018": "'",
+    "\u2019": "'",
+    "\u201c": '"',
+    "\u201d": '"',
+    "\u2026": "...",
+    "\u2022": "*",
+    "\u00b7": ".",
+    "\u00a0": " ",
+}
 
 _G = None
 def _data():
@@ -17,10 +32,48 @@ def _data():
         _G = json.loads((Path(__file__).resolve().parent / "hotline-assets" / "glyphs.json").read_text())
     return _G
 
+def _glyph_name(font, char):
+    """Glyph for one character, or a safe fallback. Never returns a name the font does not have."""
+    f = _data()[font]
+    cm = f["cmap"]
+    glyphs = f["glyphs"]
+
+    def usable(candidate):
+        name = cm.get(candidate)
+        return name if name in glyphs else None
+
+    direct = usable(char)
+    if direct:
+        return direct
+    standin = _STANDINS.get(char)
+    if standin:
+        names = [usable(part) for part in standin]
+        if all(names):
+            return names
+    decomposed = unicodedata.normalize("NFKD", char)
+    base = "".join(part for part in decomposed if not unicodedata.combining(part))
+    if base and base != char:
+        names = [usable(part) for part in base]
+        if names and all(names):
+            return names
+    for fallback in ("?", " "):
+        name = usable(fallback)
+        if name:
+            return name
+    return None
+
 def _shape(font, text):
-    """-> list of (glyphname, x_em_offset_in_font_units) and total advance (font units)."""
-    f = _data()[font]; cm = f["cmap"]; ligs = {tuple(l[0]): l[1] for l in f["ligs"]}
-    names = [cm.get(c) or cm.get("?") or cm.get(" ") for c in text]
+    """-> list of glyph names. Missing characters fall back instead of crashing."""
+    f = _data()[font]; ligs = {tuple(l[0]): l[1] for l in f["ligs"]}
+    names = []
+    for char in text:
+        resolved = _glyph_name(font, char)
+        if resolved is None:
+            continue
+        if isinstance(resolved, list):
+            names.extend(resolved)
+        else:
+            names.append(resolved)
     out, i = [], 0
     maxl = max((len(k) for k in ligs), default=1)
     while i < len(names):
@@ -34,6 +87,8 @@ def _layout_line(font, text, track):
     f = _data()[font]; up = f["upm"]; G = f["glyphs"]; K = f["kern"]
     names = _shape(font, text); x = 0.0; pl = []
     for i, n in enumerate(names):
+        if n not in G:
+            continue
         pl.append((n, x)); adv = G[n]["adv"]
         if i + 1 < len(names): adv += K.get(n, {}).get(names[i + 1], 0)
         x += adv + track * up
@@ -61,13 +116,13 @@ def _balanced(font, text, wrap, track):
         else: lo = mid
     return _break(font, text, hi, track)
 
-def dsp(text, font="streamster", wrap=None, track=0.0, lh=1.0, align="center", cls="", upper=False):
+def dsp(text, font="hiatus", wrap=None, track=0.0, lh=1.0, align="center", cls="", upper=False):
     text = str(text)
     if upper: text = text.upper()
     D = _data()[font]; up = D["upm"]; G = D["glyphs"]; k = 1000.0 / up   # viewBox in 1/1000 em
     lines = _balanced(font, text, wrap, track) if wrap else [text]
     laid = [_layout_line(font, ln, track) for ln in lines]
-    wmax = max(w for _, w in laid)
+    wmax = max((w for _, w in laid), default=0)
     paths, x0, x1, y0, y1 = [], 1e9, -1e9, 1e9, -1e9
     step = lh * 1000.0
     for li, (pl, w) in enumerate(laid):
@@ -96,11 +151,11 @@ if __name__ == "__main__":
     print(dsp(" ".join(sys.argv[1:]) or "Hotline"))
 
 
-def missing_glyphs(text, font="streamster"):
-    """Characters of text that the display font has no glyph for (they render as '?')."""
+def missing_glyphs(text, font="hiatus"):
+    """Characters of text that the display font has no glyph for. They fall back to a stand-in or '?'."""
     cm = _data()[font]["cmap"]
     return sorted({c for c in str(text) if c not in cm and not c.isspace()})
 
 
-def available_characters(font="streamster"):
+def available_characters(font="hiatus"):
     return "".join(sorted(_data()[font]["cmap"]))

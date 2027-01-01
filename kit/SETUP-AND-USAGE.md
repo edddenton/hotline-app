@@ -27,9 +27,10 @@ magazine-design-kit/
 │       └── magazine-responsive-layer.css   desktop / tablet / phone behaviour
 ├── fonts/
 │   ├── hotline/                OFL (free) web fonts + OFL.txt license: copied into every output
-│   └── fonts-private/          Streamster + Wheel Turn, if present locally. PERSONAL USE ONLY, never publish these files
+│   └── michroma/               Michroma display font + OFL license, used only to regenerate glyph outlines
+├── fonts-local/                Hiatus.ttf, only when regenerating outlines. Gitignored; not in the repository
 ├── tools/
-│   ├── build_glyphs.py         regenerates glyphs.json from the private fonts (needs fonttools)
+│   ├── build_glyphs.py         regenerates glyphs.json from Hiatus and Michroma (needs fonttools)
 │   └── inline_single_file.py   packs a built issue into one self-contained .html file
 └── examples/
     └── issue.example.yaml      fully commented example config
@@ -266,10 +267,10 @@ Other rules:
 
 ### Masthead and display text (glyph limits)
 The masthead, Call Log heading, block names, set titles and links heading are **drawn as SVG outlines** from `engine/hotline-assets/glyphs.json`. They are not loaded as fonts. The outlines cover:
-- Streamster (masthead, headings, block names): printable ASCII, Latin-1 letters (À–ÿ), and `– — ‘ ’ “ ”`. No `•` or `…`.
-- Wheel Turn (subtitle/date, set titles, single-photo names): the same plus `•` and `…`.
+- Hiatus (masthead, headings, block names): printable ASCII, plus `¢ £ ¥ × ÷`.
+- Michroma (subtitle/date, set titles, single-photo names): Latin-1 and the punctuation used by the kit.
 
-If a title uses a character that isn't there, the build prints a `WARNING` and that character shows as `?`. To add characters or switch display fonts, put the font files in `fonts/hotline-private/` (or edit `FONTS` in `tools/build_glyphs.py`), add the characters to `CHARS`, then run:
+If a title uses a character that isn't there, the build prints a `WARNING` and that character falls back to a close ASCII stand-in, or to `?` when no stand-in exists. See [FONTS.md](FONTS.md) for sources and how to regenerate the outlines:
 
 ```bash
 pip install fonttools
@@ -281,7 +282,7 @@ Only the outlines end up in the output. The font files themselves are never copi
 ### Fonts
 Small text uses the OFL fonts in `fonts/hotline/`: Inter Tight (body), Instrument Serif (names, commentary, captions) and JetBrains Mono (labels, numbers). They are copied to `OUT/fonts/` and loaded with relative paths, so they work locally and when hosted. To swap one, replace the file and update the matching `@font-face` rule at the top of `engine/hotline-template.html`.
 
-**License note:** Streamster and Wheel Turn are personal-use fonts (see `fonts/hotline-private/DO-NOT-PUBLISH.txt`). Keep them private and don't upload them to a public website. The OFL fonts may be redistributed with their `OFL.txt`.
+**License note:** Michroma and the small-text fonts are under the SIL Open Font License and may be redistributed with their license files. Hiatus is not stored in this repository; see [FONTS.md](FONTS.md).
 
 ### Colors
 The palette is a set of CSS variables near the top of `engine/hotline-template.html`, inside `@layer edition { :root { ... } }`:
