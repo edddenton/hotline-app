@@ -10,7 +10,7 @@ This lists the messages the app can show, how to use Diagnostics, the bugs alrea
 
 Copy the log before signing out or clearing the cache. Those actions remove local state that may explain the failure.
 
-The log starts with the app version, for example `Hotline v0.6.1 (build 27)`, then `MEGA API diagnostics`. If it says `No API calls recorded yet.`, the app has not talked to MEGA since launch.
+The log starts with the app version, for example `Hotline v1.0.0 (build 28)`, then `MEGA API diagnostics`. If it says `No API calls recorded yet.`, the app has not talked to MEGA since launch.
 
 ## User-facing messages
 

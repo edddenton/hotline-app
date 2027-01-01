@@ -1,7 +1,7 @@
 #define MyAppName "Hotline"
 #define MyAppExe "hotline.exe"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.5.0"
+  #define MyAppVersion "1.0.0"
 #endif
 
 [Setup]
