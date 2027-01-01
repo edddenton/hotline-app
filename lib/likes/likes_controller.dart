@@ -92,7 +92,59 @@ class LikesController {
       shown: current.shown,
       likes: {
         ...current.likes,
-        photoId: PhotoLike(liked: liked, ts: ts),
+        photoId: _likedPhoto(current.likes[photoId], liked: liked, ts: ts),
+      },
+      callback: current.callback,
+    );
+    await _writeLocal(next);
+    if (client.isLoggedIn) {
+      _pendingUploads['${next.year}/${next.issue}'] = next;
+      _uploadTimer?.cancel();
+      _uploadTimer = Timer(const Duration(seconds: 2), () {
+        unawaited(flushPendingUploads());
+      });
+    }
+    return next;
+  }
+
+  Future<LikesFile> noteCallback(LikesFile current) async {
+    if (current.callback) {
+      return current;
+    }
+    final next = LikesFile(
+      issue: current.issue,
+      year: current.year,
+      shown: current.shown,
+      likes: current.likes,
+      callback: true,
+    );
+    await _writeLocal(next);
+    if (client.isLoggedIn) {
+      _pendingUploads['${next.year}/${next.issue}'] = next;
+      _uploadTimer?.cancel();
+      _uploadTimer = Timer(const Duration(seconds: 2), () {
+        unawaited(flushPendingUploads());
+      });
+    }
+    return next;
+  }
+
+  Future<LikesFile> setTags({
+    required LikesFile current,
+    required String photoId,
+    required Map<String, TagChoice> tags,
+    required Map<String, TagChoice> negatives,
+    required int ts,
+  }) async {
+    final previous = current.likes[photoId] ?? PhotoLike(liked: false, ts: ts);
+    final next = LikesFile(
+      issue: current.issue,
+      year: current.year,
+      shown: current.shown,
+      callback: current.callback,
+      likes: {
+        ...current.likes,
+        photoId: previous.copyWith(tags: tags, negatives: negatives),
       },
     );
     await _writeLocal(next);
@@ -104,6 +156,16 @@ class LikesController {
       });
     }
     return next;
+  }
+
+  PhotoLike _likedPhoto(PhotoLike? previous, {required bool liked, required int ts}) {
+    final keptNegatives = previous?.negatives ?? const <String, TagChoice>{};
+    return PhotoLike(
+      liked: liked,
+      ts: ts,
+      tags: liked ? (previous?.tags ?? const {}) : const {},
+      negatives: keptNegatives,
+    );
   }
 
   /// Uploads likes that were saved locally and not yet written to MEGA.
@@ -353,9 +415,7 @@ class LikesController {
     }
     for (final entry in left.likes.entries) {
       final other = right.likes[entry.key];
-      if (other == null ||
-          other.liked != entry.value.liked ||
-          other.ts != entry.value.ts) {
+      if (other == null || !samePhotoLike(other, entry.value)) {
         return false;
       }
     }

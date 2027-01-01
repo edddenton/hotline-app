@@ -10,6 +10,7 @@ String likesApplyScript(LikesFile likes) {
   return '''
 (function () {
   var likes = $payload;
+  window.__hotlineLikes = likes;
   var tries = 0;
   function apply() {
     if (window.hotlineApplyLikes) {

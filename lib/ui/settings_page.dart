@@ -2,7 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_version.dart';
 import '../library/issue_cache.dart';
+import 'dart:io';
+
 import '../library/library_service.dart';
+import '../likes/tag_store.dart';
+import '../likes/taste_profile.dart';
 import '../settings/app_settings.dart';
 import '../theme/call_log_background.dart';
 
@@ -14,6 +18,8 @@ class SettingsPage extends StatefulWidget {
     required this.onCheckForUpdates,
     required this.onClearSplash,
     required this.onOpenDiagnostics,
+    required this.tags,
+    required this.likesDirectory,
   });
 
   final LibraryService library;
@@ -21,6 +27,8 @@ class SettingsPage extends StatefulWidget {
   final Future<void> Function() onCheckForUpdates;
   final Future<void> Function() onClearSplash;
   final Future<void> Function() onOpenDiagnostics;
+  final TagStore tags;
+  final Directory likesDirectory;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -29,6 +37,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   CacheUsage? _usage;
   AppSettings? _settings;
+  TasteProfile? _taste;
   bool _busy = false;
 
   @override
@@ -40,12 +49,14 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _reload() async {
     final settings = await widget.library.settings();
     final usage = await (await widget.library.cacheStore()).usage();
+    final taste = await widget.tags.loadLocalProfile();
     if (!mounted) {
       return;
     }
     setState(() {
       _settings = settings;
       _usage = usage;
+      _taste = taste;
     });
   }
 
@@ -55,6 +66,30 @@ class _SettingsPageState extends State<SettingsPage> {
     await widget.library.settingsStore.save(settings);
     await widget.library.enforceCachePolicy();
     await _reload();
+  }
+
+  String _tasteSummary() {
+    final taste = _taste;
+    if (taste == null || taste.tags.isEmpty) {
+      return 'No taste profile yet. Like and tag a few photos, then rebuild.';
+    }
+    final rows = taste.tags.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return rows.take(5).map((row) => '${row.key} ${row.value.toStringAsFixed(1)}').join(' · ');
+  }
+
+  Future<void> _rebuildTaste() async {
+    setState(() => _busy = true);
+    try {
+      final profile = await widget.tags.rebuild(likesDirectory: widget.likesDirectory);
+      if (mounted) {
+        setState(() => _taste = profile);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
   }
 
   Future<void> _clearCache() async {
@@ -101,6 +136,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 FilledButton(
                   onPressed: _busy ? null : _clearCache,
                   child: const Text('Clear cache'),
+                ),
+                const SizedBox(height: 24),
+                const Text('Your taste'),
+                const SizedBox(height: 8),
+                Text(_tasteSummary()),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _busy ? null : _rebuildTaste,
+                  child: const Text('Rebuild taste profile'),
                 ),
                 const SizedBox(height: 24),
                 Text(HotlineVersion.label),

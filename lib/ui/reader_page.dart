@@ -12,8 +12,10 @@ import '../likes/likes_apply.dart';
 import '../likes/likes_controller.dart';
 import '../likes/likes_file.dart';
 import '../likes/likes_open.dart';
+import '../likes/tag_store.dart';
 import '../reader/lightbox_layout.dart';
 import '../reader/original_image.dart';
+import '../reader/tag_tray.dart';
 import '../splash/splash_store.dart';
 import 'image_viewer_page.dart';
 
@@ -26,6 +28,7 @@ class ReaderPage extends StatefulWidget {
     required this.issueName,
     required this.likes,
     required this.splash,
+    required this.tags,
   });
 
   final String title;
@@ -34,6 +37,7 @@ class ReaderPage extends StatefulWidget {
   final String issueName;
   final LikesController likes;
   final SplashStore splash;
+  final TagStore tags;
 
   @override
   State<ReaderPage> createState() => _ReaderPageState();
@@ -65,7 +69,7 @@ class _ReaderPageState extends State<ReaderPage> {
         await controller.setPopupWindowPolicy(WebviewPopupWindowPolicy.deny);
         await controller.setZoomControlEnabled(true);
         await controller.addScriptToExecuteOnDocumentCreated(
-          '$hotlineOriginalImageBridge\n$hotlineLightboxLayoutPatch',
+          '$hotlineOriginalImageBridge\n$hotlineLightboxLayoutPatch\n$hotlineTagTrayScript',
         );
         _windowsMessages = controller.webMessage.listen(_onHostMessage);
         _windowsUrls = controller.url.listen(_onPossibleImageNavigation);
@@ -80,6 +84,7 @@ class _ReaderPageState extends State<ReaderPage> {
         setState(() {
           _ready = true;
         });
+        unawaited(_pushTagCatalog());
         return;
       }
 
@@ -100,10 +105,13 @@ class _ReaderPageState extends State<ReaderPage> {
           onPageStarted: (_) {
             controller.runJavaScript(hotlineOriginalImageBridge);
             controller.runJavaScript(hotlineLightboxLayoutPatch);
+            controller.runJavaScript(hotlineTagTrayScript);
           },
           onPageFinished: (_) {
             controller.runJavaScript(hotlineOriginalImageBridge);
             controller.runJavaScript(hotlineLightboxLayoutPatch);
+            controller.runJavaScript(hotlineTagTrayScript);
+            unawaited(_pushTagCatalog());
             final likes = _likes;
             if (likes != null) {
               unawaited(_applyLikes(likes));
@@ -233,9 +241,33 @@ class _ReaderPageState extends State<ReaderPage> {
         ),
       );
       _likes = likes;
+      if (await issueAllowsSplash(widget.file)) {
+        _likes = await widget.likes.noteCallback(likes);
+      }
       if (!widget.likes.client.isLoggedIn) {
         unawaited(_reloadLikesWhenSignedIn(shown));
       }
+      return;
+    }
+    if (type == 'tags' && decoded['id'] is String) {
+      final current =
+          _likes ??
+          await widget.likes.load(
+            year: widget.year,
+            issue: widget.issueName,
+            shown: shown,
+          );
+      final updated = await widget.likes.setTags(
+        current: current,
+        photoId: decoded['id'] as String,
+        tags: _choices(decoded['tags']),
+        negatives: _choices(decoded['negatives']),
+        ts:
+            (decoded['ts'] as num?)?.toInt() ??
+            DateTime.now().millisecondsSinceEpoch,
+      );
+      _likes = updated;
+      await _applyLikes(updated, shown: shown);
       return;
     }
     if (type == 'like' && decoded['id'] is String) {
@@ -303,6 +335,33 @@ class _ReaderPageState extends State<ReaderPage> {
     await _applyLikes(likes, shown: shown);
   }
 
+  Map<String, TagChoice> _choices(Object? raw) {
+    final out = <String, TagChoice>{};
+    if (raw is Map) {
+      raw.forEach((key, value) {
+        if (value is Map) {
+          out[key.toString()] = TagChoice.fromJson(
+            value.map((k, v) => MapEntry(k.toString(), v)),
+          );
+        }
+      });
+    }
+    return out;
+  }
+
+  Future<void> _pushTagCatalog() async {
+    final catalog = await widget.tags.loadCatalog();
+    final inset = mounted ? MediaQuery.viewPaddingOf(context).bottom : 0;
+    final script =
+        'window.hotlineTagCatalog=${jsonEncode(catalog.toJson())};'
+        'document.documentElement.style.setProperty("--hl-safe-bottom","${inset}px");';
+    if (Platform.isWindows) {
+      await _windowsController?.executeScript(script);
+    } else {
+      await _androidController?.runJavaScript(script);
+    }
+  }
+
   Future<void> _applyLikes(
     LikesFile likes, {
     List<String> shown = const [],
@@ -322,6 +381,7 @@ class _ReaderPageState extends State<ReaderPage> {
     widget.likes.client.diagnostics.add(
       'likes apply issue=${widget.issueName} liked=$liked',
     );
+    unawaited(_pushTagCatalog());
     final script = likesApplyScript(likes);
     if (Platform.isWindows) {
       await _windowsController?.executeScript(script);

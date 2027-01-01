@@ -55,6 +55,9 @@ Uploads are limited to:
 
 - `/Hotline/likes/...`
 - `/Hotline/app/settings.json`
+- `/Hotline/app/tags.json`
+- `/Hotline/app/taste-profile.json`
+- `/Hotline/app/taste-profile.md`
 
 The client requests an upload URL, posts the encrypted bytes, then puts the new node. With API `v=3`, a successful put reply is often the sequence tag plus `[]` or `0`, not a node object. `putNodesSucceeded()` accepts a non-negative integer, a list, or a map. A negative integer is failure.
 
@@ -91,7 +94,17 @@ The library label uses `title` unless it is missing, empty, or exactly `Hotline`
 
 ### Likes `<base>.likes.json`
 
-See [PUBLISHING_GUIDE.md](PUBLISHING_GUIDE.md). Merge rule: union of `shown`; for each photo ID, the greater `ts` wins, including an unlike.
+See [PUBLISHING_GUIDE.md](PUBLISHING_GUIDE.md). Merge rule: union of `shown`; for each photo ID, the greater `ts` wins, including an unlike. Tags and negative tags merge the same way, each choice by its own timestamp.
+
+A 1.0 likes file has only `liked` and `ts`. Hotline 1.1 loads that file and treats missing tags as empty. A 1.1 file adds optional `tags`, `negatives`, and `callback`. A 1.0 app ignores those extra fields. If a 1.0 app later rewrites the same likes file, it can drop the tags, because 1.0 writes only `liked` and `ts`.
+
+### Tag definitions `/Hotline/app/tags.json`
+
+Optional. If the file is missing, the app uses the built-in defaults in `lib/likes/tag_catalog.dart`. The owner may edit labels and explainers. Each tag has `id`, `label`, `polarity` (`positive` or `negative`), `kind` (`taste` or `quality`), `explainer`, and optional `details`. `callbackMultiplier` defaults to 2.
+
+### Taste profile
+
+The app rebuilds `/Hotline/app/taste-profile.json` and `/Hotline/app/taste-profile.md` after startup sync, without blocking the splash, and again from Settings. These files are derived. Do not edit them.
 
 ### Settings `/Hotline/app/settings.json`
 

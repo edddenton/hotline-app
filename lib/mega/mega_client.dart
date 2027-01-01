@@ -1181,7 +1181,7 @@ class MegaClient {
   }
 
   /// Uploads a new file, then moves older same-name copies to the Rubbish Bin.
-  /// Only `/Hotline/likes/<year>/<name>.likes.json` and `/Hotline/app/settings.json`
+  /// Only likes files and the Hotline app files named in [_assertWritableFile]
   /// may be written.
   Future<void> uploadTextFile({
     required String folderPath,
@@ -1439,7 +1439,13 @@ class MegaClient {
 
   void _assertWritableFile(String path) {
     final likes = RegExp(r'^/Hotline/likes/[^/]+/[^/]+\.likes\.json$');
-    if (path != '/Hotline/app/settings.json' && !likes.hasMatch(path)) {
+    const appFiles = {
+      '/Hotline/app/settings.json',
+      '/Hotline/app/tags.json',
+      '/Hotline/app/taste-profile.json',
+      '/Hotline/app/taste-profile.md',
+    };
+    if (!appFiles.contains(path) && !likes.hasMatch(path)) {
       throw MegaException('Hotline will not write $path.');
     }
   }

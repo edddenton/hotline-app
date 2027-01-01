@@ -10,6 +10,7 @@ Start with the guide that matches the job:
 | [PUBLISHING_GUIDE.md](PUBLISHING_GUIDE.md) | Anyone building an issue | Kit build, file names, MEGA upload, likes and settings files |
 | [RELEASE_GUIDE.md](RELEASE_GUIDE.md) | Anyone shipping an app update | Version bump, tag, GitHub Actions, checks |
 | [V1_TEST_CHECKLIST.md](V1_TEST_CHECKLIST.md) | The owner | Final 1.0 acceptance checks on the phone and the Windows PC |
+| [V1_1_TEST_CHECKLIST.md](V1_1_TEST_CHECKLIST.md) | The owner | 1.1 checks for the like color, tags, and taste profile |
 | [KEYS_AND_ACCOUNTS.md](KEYS_AND_ACCOUNTS.md) | The owner | Accounts and secrets the owner must hold. Names only, never values |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Owner or helper | Error messages, Diagnostics, past bugs and fixes |
 | [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md) | A developer | Architecture, MEGA client, file formats, local rebuild |
