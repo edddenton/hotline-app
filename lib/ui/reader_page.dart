@@ -230,6 +230,9 @@ class _ReaderPageState extends State<ReaderPage> {
     }
     if (type == 'splash' && decoded['id'] is String) {
       try {
+        if (!await issueAllowsSplash(widget.file)) {
+          return;
+        }
         await widget.splash.setSplash(
           year: widget.year,
           issue: widget.issueName,

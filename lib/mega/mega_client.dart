@@ -707,7 +707,52 @@ class MegaClient {
     return parent!;
   }
 
-  /// Uploads a new file. Existing files with the same name are left in place.
+  /// Every file with this name in the folder. MEGA allows same-name siblings.
+  Future<List<MegaNode>> filesNamed(String folderPath, String name) async {
+    if (_nodes.isEmpty) {
+      await refreshNodes();
+    }
+    final folder = resolvePath(folderPath);
+    if (folder == null || !folder.isFolder) {
+      return const [];
+    }
+    return _nodes
+        .where(
+          (node) =>
+              node.parentHandle == folder.handle &&
+              node.isFile &&
+              node.name == name,
+        )
+        .toList();
+  }
+
+  /// Moves one Hotline-owned likes or settings file to the MEGA Rubbish Bin.
+  /// This is not a permanent delete.
+  Future<void> moveOwnedFileToRubbish(MegaNode node) async {
+    _ensureLoggedIn();
+    if (!node.isFile) {
+      throw MegaException('Hotline will not move that MEGA node.');
+    }
+    final parent = node.parentHandle == null ? null : nodeByHandle(node.parentHandle!);
+    if (parent == null) {
+      throw MegaException('Hotline will not move that MEGA node.');
+    }
+    _assertWritableFile('${_pathOf(parent)}/${node.name}');
+    MegaNode? rubbish;
+    for (final candidate in _nodes) {
+      if (candidate.kind == MegaNodeKind.trash) {
+        rubbish = candidate;
+        break;
+      }
+    }
+    if (rubbish == null) {
+      throw MegaException('MEGA Rubbish Bin was not found.');
+    }
+    await _api({'a': 'm', 'n': node.handle, 't': rubbish.handle}, step: 'rubbish');
+    await refreshNodes();
+  }
+
+  /// Uploads a new file, then moves older same-name copies to the Rubbish Bin.
   /// Only `/Hotline/likes/<year>/<name>.likes.json` and `/Hotline/app/settings.json`
   /// may be written.
   Future<void> uploadTextFile({
@@ -759,6 +804,14 @@ class MegaClient {
       throw MegaException('MEGA did not store the uploaded file.', step: 'upload');
     }
     await refreshNodes();
+    final copies = await filesNamed(folderPath, name);
+    if (copies.length < 2) {
+      return;
+    }
+    copies.sort((left, right) => right.createdAt.compareTo(left.createdAt));
+    for (final older in copies.skip(1)) {
+      await moveOwnedFileToRubbish(older);
+    }
   }
 
   Future<String> downloadTextFile(MegaNode node) async {

@@ -360,7 +360,9 @@
     #hl-lightbox .lb-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; font-size: 14px; letter-spacing: .08em; }
     #hl-lightbox button { display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; flex: 0 0 auto;
       border: 1px solid rgba(239,233,246,.4); border-radius: 50%; background: rgba(20,12,36,.85); color: #fff;
-      font: 400 30px/1 Arial, sans-serif; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+      font: 400 22px/1 Arial, sans-serif; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    #hl-lightbox .lb-splash { width: auto; height: auto; min-height: 40px; padding: 0 12px; border-radius: 22px;
+      color: #EFE9F6; font: 400 12px/1.2 "JetBrains Mono", monospace; letter-spacing: 0; white-space: nowrap; }
     #hl-lightbox button:hover { border-color: var(--pink, #FF2E93); }
     #hl-lightbox button:focus-visible { outline: 3px solid var(--cyan, #3BE6EA); outline-offset: 3px; }
     #hl-lightbox .lb-stage { flex: 1 1 auto; position: relative; min-height: 0; min-width: 0; touch-action: none; margin: 0 76px; overflow: hidden; }
@@ -1146,10 +1148,11 @@
   }
 
   function paint() {
+    document.querySelectorAll("#hl-lightbox .hl-heart").forEach(function (node) { node.remove(); });
     document.querySelectorAll("[data-photo-id]").forEach(function (img) {
       var id = img.getAttribute("data-photo-id");
-      var host = img.closest(".frame, .hl-cover") || img.parentElement;
-      if (!host) return;
+      var host = img.closest(".frame, .hl-cover");
+      if (!host || img.closest("#hl-lightbox") || img.classList.contains("lb-image")) return;
       var button = host.querySelector(":scope > .hl-heart");
       if (!button) {
         button = document.createElement("button");
@@ -1178,7 +1181,7 @@
   }
 
   var style = document.createElement("style");
-  style.textContent = ".hl-heart,.lb-heart,.lb-splash{position:absolute;z-index:6;border:1px solid rgba(239,233,246,.45);border-radius:18px;background:rgba(20,12,36,.82);color:#EFE9F6;min-width:40px;min-height:40px;font-size:20px}.frame,.hl-cover{position:relative}.hl-heart{top:auto;right:auto;bottom:10px;left:10px}.hl-cover>.hl-heart{top:46%;bottom:auto;left:12px}.lb-heart,.lb-splash{position:static;margin-left:8px}";
+  style.textContent = ".hl-heart,.lb-heart{position:absolute;z-index:6;border:1px solid rgba(239,233,246,.45);border-radius:18px;background:rgba(20,12,36,.82);color:#EFE9F6;min-width:40px;min-height:40px;font-size:20px}.frame,.hl-cover{position:relative}.hl-heart{top:auto;right:auto;bottom:10px;left:10px}.hl-cover>.hl-heart{top:46%;bottom:auto;left:12px}.lb-heart{position:static;margin-left:8px}#hl-lightbox .lb-splash{position:static;width:auto;height:auto;min-width:0;min-height:40px;margin-left:8px;padding:0 12px;border-radius:22px;font:400 12px/1.2 'JetBrains Mono',monospace;letter-spacing:0;white-space:nowrap}";
   document.head.appendChild(style);
 
   var actions = document.querySelector("#hl-lightbox .lb-actions");
@@ -1194,19 +1197,22 @@
       var id = image && image.getAttribute("data-photo-id");
       if (id) setLiked(id, !liked(id));
     });
-    var splash = document.createElement("button");
-    splash.type = "button";
-    splash.className = "lb-splash";
-    splash.textContent = "Set as splash";
-    splash.hidden = !callback;
-    splash.addEventListener("click", function (event) {
-      event.preventDefault();
-      event.stopPropagation();
-      var image = document.querySelector("#hl-lightbox .lb-image");
-      var id = image && image.getAttribute("data-photo-id");
-      if (id) post({type: "splash", id: id});
-    });
-    actions.insertBefore(splash, actions.firstChild);
+    if (callback) {
+      var splash = document.createElement("button");
+      splash.type = "button";
+      splash.className = "lb-splash";
+      splash.textContent = "Set as splash";
+      splash.setAttribute("aria-label", "Set as splash");
+      splash.title = "Set as splash";
+      splash.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        var image = document.querySelector("#hl-lightbox .lb-image");
+        var id = image && image.getAttribute("data-photo-id");
+        if (id) post({type: "splash", id: id});
+      });
+      actions.insertBefore(splash, actions.firstChild);
+    }
     actions.insertBefore(heart, actions.firstChild);
   }
 

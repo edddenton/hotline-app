@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../mega/mega_client.dart';
-import '../mega/mega_models.dart';
 import '../reader/original_image.dart';
 
 class SplashPointer {
@@ -76,23 +75,38 @@ class SplashStore {
     if (folder == null) {
       return;
     }
-    MegaNode? newest;
-    for (final node in await client.listFolder('/Hotline/app')) {
-      if (node.isFile && node.name == 'settings.json') {
-        if (newest == null || node.createdAt.isAfter(newest.createdAt)) {
-          newest = node;
-        }
-      }
-    }
-    if (newest == null) {
+    final copies = await client.filesNamed('/Hotline/app', 'settings.json');
+    if (copies.isEmpty) {
       return;
     }
-    final decoded = jsonDecode(await client.downloadTextFile(newest));
-    if (decoded is! Map) {
+    Map<String, dynamic>? winner;
+    var winnerRank = -1;
+    for (final node in copies) {
+      try {
+        final decoded = jsonDecode(await client.downloadTextFile(node));
+        if (decoded is! Map) {
+          continue;
+        }
+        final meta = decoded.map((key, value) => MapEntry(key.toString(), value));
+        final rank = settingsRank(meta, node.createdAt);
+        if (winner == null || rank >= winnerRank) {
+          winner = meta;
+          winnerRank = rank;
+        }
+      } catch (_) {}
+    }
+    if (winner == null) {
       return;
     }
     await directory.create(recursive: true);
-    await _metaFile.writeAsString(jsonEncode(decoded), flush: true);
+    await _metaFile.writeAsString(jsonEncode(winner), flush: true);
+    if (copies.length > 1 && client.isLoggedIn) {
+      await client.uploadTextFile(
+        folderPath: '/Hotline/app',
+        name: 'settings.json',
+        contents: jsonEncode(winner),
+      );
+    }
   }
 
   Future<void> setSplash({
@@ -110,6 +124,7 @@ class SplashStore {
     final current = await loadLocal();
     final payload = {
       'title': current.title,
+      'ts': DateTime.now().millisecondsSinceEpoch,
       'splash': SplashPointer(year: year, issue: issue, photoId: photoId).toJson(),
     };
     await _metaFile.writeAsString(jsonEncode(payload), flush: true);
@@ -136,7 +151,10 @@ class SplashStore {
     if (await _imageFile.exists()) {
       await _imageFile.delete();
     }
-    final payload = {'title': current.title};
+    final payload = {
+      'title': current.title,
+      'ts': DateTime.now().millisecondsSinceEpoch,
+    };
     await directory.create(recursive: true);
     await _metaFile.writeAsString(jsonEncode(payload), flush: true);
     if (client.isLoggedIn) {
@@ -147,6 +165,20 @@ class SplashStore {
       );
     }
   }
+}
+
+/// Newer settings win. `ts` is preferred; MEGA mtime is the fallback.
+int settingsRank(Map<String, dynamic> settings, DateTime mtime) {
+  final ts = settings['ts'];
+  if (ts is num) {
+    return ts.toInt();
+  }
+  return mtime.millisecondsSinceEpoch;
+}
+
+Future<bool> issueAllowsSplash(File issueFile) async {
+  final html = await issueFile.readAsString();
+  return RegExp(r'var callback = true\s*;').hasMatch(html);
 }
 
 Future<Uint8List?> extractPhoto(File issueFile, String photoId) async {
