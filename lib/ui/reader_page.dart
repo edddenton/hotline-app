@@ -249,7 +249,16 @@ class _ReaderPageState extends State<ReaderPage> {
       }
       return;
     }
+    if (type == 'tray') {
+      widget.likes.client.diagnostics.add(
+        'tray ${decoded['event'] ?? 'event'} issue=${widget.issueName} reason=${decoded['reason'] ?? ''} id=${decoded['id'] ?? ''} liked=${decoded['liked'] ?? ''} chips=${decoded['chips'] ?? ''}',
+      );
+      return;
+    }
     if (type == 'tags' && decoded['id'] is String) {
+      widget.likes.client.diagnostics.add(
+        'tags message issue=${widget.issueName} id=${decoded['id']}',
+      );
       final current =
           _likes ??
           await widget.likes.load(
@@ -267,6 +276,9 @@ class _ReaderPageState extends State<ReaderPage> {
             DateTime.now().millisecondsSinceEpoch,
       );
       _likes = updated;
+      widget.likes.client.diagnostics.add(
+        'tags saved issue=${widget.issueName} id=${decoded['id']}',
+      );
       await _applyLikes(updated, shown: shown);
       return;
     }
@@ -353,6 +365,7 @@ class _ReaderPageState extends State<ReaderPage> {
     final catalog = await widget.tags.loadCatalog();
     final inset = mounted ? MediaQuery.viewPaddingOf(context).bottom : 0;
     final script =
+        'window.hotlineApplyTagCatalog&&window.hotlineApplyTagCatalog(${jsonEncode(catalog.toJson())});'
         'window.hotlineTagCatalog=${jsonEncode(catalog.toJson())};'
         'document.documentElement.style.setProperty("--hl-safe-bottom","${inset}px");';
     if (Platform.isWindows) {

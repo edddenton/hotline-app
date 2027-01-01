@@ -25,15 +25,24 @@ class TagStore {
           final catalog = TagCatalog.parse(text);
           await _tagsFile.parent.create(recursive: true);
           await _tagsFile.writeAsString(text, flush: true);
+          client.diagnostics.add('tags.json loaded copies=${copies.length} tags=${catalog.tags.length}');
           return catalog;
         }
-      } catch (_) {}
+        client.diagnostics.add('tags.json missing, using built-in defaults');
+      } catch (error) {
+        client.diagnostics.add('tags.json read failed, using fallback');
+      }
     }
     if (await _tagsFile.exists()) {
       try {
-        return TagCatalog.parse(await _tagsFile.readAsString());
-      } catch (_) {}
+        final catalog = TagCatalog.parse(await _tagsFile.readAsString());
+        client.diagnostics.add('tags.json local fallback tags=${catalog.tags.length}');
+        return catalog;
+      } catch (_) {
+        client.diagnostics.add('tags.json local copy unreadable, using built-in defaults');
+      }
     }
+    client.diagnostics.add('tags.json using built-in defaults');
     return defaultTagCatalog;
   }
 

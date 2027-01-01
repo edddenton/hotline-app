@@ -125,7 +125,7 @@ The picture is a preview of the Settings screen. The real screen uses the same l
 - **Clear splash** removes the splash picture.
 - **Sign out** clears the saved session and the local cache.
 
-The version and build number are shown in Settings and on the login screen. The current release line is `v1.1.0 (build 29)` until the next release.
+The version and build number are shown in Settings and on the login screen. The current release line is `v1.1.1 (build 30)` until the next release.
 
 ## Offline
 
