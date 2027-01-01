@@ -1,0 +1,138 @@
+# Owner's guide
+
+Hotline is a private photo-magazine viewer. The magazines stay on your MEGA account. The app downloads an issue when you open it, shows it like a magazine, and remembers which photos you liked.
+
+This guide is for using the app. It does not ask you to write code.
+
+## What the app does
+
+- Signs in to your MEGA account.
+- Lists every year folder under `/Hotline/issues/`, newest year first.
+- Shows each issue as a cover and a title such as `Paisley - Morning Photo Shoot`.
+- Opens an issue in a magazine reader. You can enlarge a photo, open the original image, and like photos.
+- Keeps recently opened issues on the device so you can read them again, including when you are offline.
+- Checks GitHub for a newer app version.
+- On a Callback issue, lets you set a photo as the splash picture shown when the app starts.
+
+The app does not upload new magazines. Publishing is a separate job, described in [PUBLISHING_GUIDE.md](PUBLISHING_GUIDE.md).
+
+## Install and update
+
+Releases are on GitHub: [https://github.com/edddenton/hotline-app/releases](https://github.com/edddenton/hotline-app/releases).
+
+### Android
+
+1. On the phone, open the latest release and download `app-release.apk`.
+2. Open the downloaded file. Android may ask you to allow installs from the browser or Files app. Allow it for that install.
+3. If an older debug build is already installed and will not update, uninstall it once, then install the release APK. Later releases signed with the same key update in place.
+
+The app checks for a newer release when it starts, at most once a day, and again from Settings with **Check for updates**. A download starts only after you tap it. If Android asks, allow Hotline to install apps, then tap Download again.
+
+### Windows
+
+Two downloads are published:
+
+- `hotline-setup.exe` is the installer. This is the usual choice. It installs Hotline for your Windows user and can add a Start menu shortcut.
+- `hotline-windows.zip` is the portable copy. Unzip the whole folder and run `hotline.exe`. Do not copy only the `.exe`; the other files in the folder are required.
+
+Windows 11 already includes WebView2, which the reader needs. If the reader cannot start, install the Evergreen WebView2 Runtime from Microsoft.
+
+On Windows, **Check for updates** opens the installer download in the browser when that file is on the release. If the installer is missing, it opens the zip.
+
+## Sign in
+
+The login screen asks for your MEGA email and password. If the account uses two-factor sign-in, the app then asks for the 6-digit code from your authenticator app.
+
+The password is not stored. After a successful sign-in, the app keeps a MEGA session on the device so the next launch can resume without typing the password again.
+
+**Sign out** in Settings clears that saved session and the local cache.
+
+If the saved sign-in is rejected by MEGA, the app returns to the login screen and says: `Saved sign-in could not be restored. Sign in again.`
+
+## Library and year sections
+
+After sign-in, the library shows one section per year folder. The year is written in the magazine display lettering. Inside a year, newer issues come first.
+
+Each tile shows the cover and the issue title. The title comes from the issue's `.meta.json` file, normally `<Model> - <Set Title>`. If that title is missing, the app uses the file name.
+
+Tap a cover to download and open the issue. A progress line appears while it downloads. The next open uses the cached copy if the MEGA file has not changed.
+
+![Library on a phone](screenshots/library-phone.png)
+
+![Library on a desktop window](screenshots/library-desktop.png)
+
+## Reading an issue
+
+The reader is the magazine itself. Tap a photo to enlarge it. In the enlarged view you can move between photos, like a photo, open the original image, and close the view.
+
+**Open original** shows the full-resolution picture in the app, with pinch, zoom, and pan. On Windows you can also save that original image.
+
+Back returns to the library.
+
+## Likes
+
+A heart marks a liked photo. The like is saved on the device immediately. About two seconds later the app uploads the likes file to MEGA. It also uploads when the app goes to the background.
+
+Likes live on MEGA at:
+
+`/Hotline/likes/<year>/<issue file name>.likes.json`
+
+If two devices like photos in the same issue, the app merges the files. For each photo, the newer like or unlike wins. Older duplicate copies are moved to the MEGA Rubbish Bin.
+
+Do not edit likes files by hand. Bots that curate issues may read them, but must not change them. See [PUBLISHING_GUIDE.md](PUBLISHING_GUIDE.md).
+
+## Splash
+
+The splash is the picture shown while the app starts and syncs.
+
+Only a Callback issue can set the splash. In that issue's enlarged photo view, use **Set as splash**. The app stores a pointer in `/Hotline/app/settings.json` and keeps a local copy of the picture.
+
+**Clear splash** in Settings removes the splash picture. The next start then uses the plain startup screen until you set a new splash.
+
+While startup sync runs, a short status line sits above the phone's navigation bar, for example `Syncing with Mega…` or `Syncing likes…`. If the device is offline, it says `Offline, showing saved issues`.
+
+![Splash with the cover logo](screenshots/splash-logo.png)
+
+## Cache and settings
+
+Open Settings from the gear on the library screen.
+
+![Settings on a phone](screenshots/settings-phone.png)
+
+The picture is a preview of the Settings screen. The real screen uses the same labels.
+
+- **Cache usage** shows how much space cached issues use, and how many issues are cached.
+- **Cache size cap** defaults to 1 GB. You can choose 256 MB, 512 MB, 1 GB, 2 GB, or 4 GB.
+- An issue that has not been opened for 7 days is removed from the cache.
+- If the cache is over the cap, the least recently opened issues are removed first. The issue you are opening is kept.
+- **Clear cache** deletes cached issues. The library list can still be shown from the last saved listing.
+- **Check for updates** asks GitHub whether a newer release exists.
+- **Diagnostics** opens the privacy-safe MEGA log. You can also long-press the version label on the login screen.
+- **Clear splash** removes the splash picture.
+- **Sign out** clears the saved session and the local cache.
+
+The version and build number are shown in Settings and on the login screen. The current release line is `v0.6.1 (build 27)` until the next release.
+
+## Offline
+
+If MEGA cannot be reached, the app can still:
+
+- resume the saved sign-in, unless MEGA has actually rejected it
+- show the last library listing
+- open issues that are already cached
+- show likes that were saved on the device
+
+New issues, and issues that were never opened on this device, need a network connection. Likes made offline stay on the device and upload when MEGA is reachable again.
+
+A network failure does not sign you out. Only a real MEGA rejection of the saved session does.
+
+## Diagnostics
+
+Use Diagnostics when something fails and you want a record that is safe to share.
+
+1. Open Settings and tap **Diagnostics**, or long-press the version label.
+2. Tap **Copy/Share log**, or **Copy diagnostics** on an error screen.
+
+The log records the app version, MEGA command names, request field names, response shapes, lengths, and error codes. It does not include the email, password, encryption keys, or session id.
+
+If a message still looks wrong after you have read [TROUBLESHOOTING.md](TROUBLESHOOTING.md), copy the Diagnostics log before signing out or clearing the cache.

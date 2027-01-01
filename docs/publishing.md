@@ -1,5 +1,7 @@
 # Publishing a Hotline issue
 
+The current publishing steps are in [PUBLISHING_GUIDE.md](PUBLISHING_GUIDE.md). This older note is kept for history.
+
 The Magazine Design Kit lives in `kit/`. Build from that folder.
 
 ## Build
