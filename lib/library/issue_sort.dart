@@ -48,13 +48,26 @@ DateTime? dateFromIssueMeta(Map<String, dynamic> meta) {
   return _date(match.group(1)!, match.group(2)!, match.group(3)!);
 }
 
+/// Sidecar title for the library label. Missing, empty, or the magazine
+/// default "Hotline" means the caller should use the file base name.
 String? titleFromIssueMeta(Map<String, dynamic> meta) {
   final raw = meta['title'];
   if (raw is! String) {
     return null;
   }
   final title = raw.trim();
-  return title.isEmpty ? null : title;
+  if (title.isEmpty || title == 'Hotline') {
+    return null;
+  }
+  return title;
+}
+
+String libraryLabel({required String baseName, String? title}) {
+  final trimmed = title?.trim() ?? '';
+  if (trimmed.isEmpty || trimmed == 'Hotline') {
+    return baseName;
+  }
+  return trimmed;
 }
 
 DateTime? _date(String year, String month, String day) {

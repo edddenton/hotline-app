@@ -78,6 +78,21 @@ void main() {
     );
   });
 
+  test('library labels fall back to the file name for a missing or Hotline title', () {
+    expect(titleFromIssueMeta({'title': 'Biawhite - Morning Photo Shoot'}), 'Biawhite - Morning Photo Shoot');
+    expect(titleFromIssueMeta({'title': 'Hotline'}), isNull);
+    expect(titleFromIssueMeta({'title': '  '}), isNull);
+    expect(titleFromIssueMeta(const {}), isNull);
+    expect(
+      libraryLabel(baseName: 'Lavish - Paisley', title: 'Hotline'),
+      'Lavish - Paisley',
+    );
+    expect(
+      libraryLabel(baseName: 'Lavish - Paisley', title: ''),
+      'Lavish - Paisley',
+    );
+  });
+
   test('reads ISO and compact dates from issue names', () {
     expect(dateFromIssueName('2027-03-04 Set'), DateTime(2027, 3, 4));
     expect(dateFromIssueName('20270304 Set'), DateTime(2027, 3, 4));
