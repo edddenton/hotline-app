@@ -4,6 +4,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hotline/mega/mega_client.dart';
 
 void main() {
+  test('the owner put reply is a seqtag plus an empty list', () {
+    const raw = '[["!hD[9Z]",[]]]';
+    final payload = unwrapMegaCsResponse(jsonDecode(raw));
+    expect(payload, isEmpty);
+    expect(putNodesSucceeded(payload), isTrue);
+    expect(putNodesSucceeded(unwrapMegaCsResponse(jsonDecode('[["!hD[W1<",0]]'))), isTrue);
+    expect(putNodesSucceeded(-9), isFalse);
+    for (final raw in const [
+      '[["!hD[W1<",[]]]',
+      '[["!hD[c`;",[]]]',
+      '[["!hD[rB<",[]]]',
+      '[["!hD[}Nj",[]]]',
+    ]) {
+      expect(putNodesSucceeded(unwrapMegaCsResponse(jsonDecode(raw))), isTrue);
+    }
+  });
+
   test('a v3 put-nodes success is the 16-byte seqtag pair', () {
     const raw = '[["abcdefgh",0]]';
     expect(raw.length, 16);
