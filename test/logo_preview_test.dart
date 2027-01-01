@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotline/theme/call_log_background.dart';
@@ -11,7 +14,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('cover logo lockup previews render', (tester) async {
-    await tester.runAsync(_loadFonts);
+    late final ui.Image splashPhoto;
+    await tester.runAsync(() async {
+      await _loadFonts();
+      final bytes = await File('test/fixtures/splash-placeholder.png').readAsBytes();
+      final codec = await ui.instantiateImageCodec(bytes);
+      splashPhoto = (await codec.getNextFrame()).image;
+    });
     await _capture(
       tester,
       size: const Size(720, 420),
@@ -36,6 +45,12 @@ void main() {
       path: 'docs/screenshots/logo-preview/splash-logo.png',
       child: const _SplashPreview(),
     );
+    await _capture(
+      tester,
+      size: const Size(390, 844),
+      path: 'docs/screenshots/logo-preview/splash-photo.png',
+      child: _SplashPreview(photo: splashPhoto),
+    );
   });
 }
 
@@ -47,6 +62,7 @@ Future<void> _loadFonts() async {
 
   await load('Michroma', 'assets/fonts/Michroma-Regular.ttf');
   await load('Inter Tight', 'assets/fonts/InterTight-Variable.ttf');
+  await load('MaterialIcons', 'fonts/MaterialIcons-Regular.otf');
   await HiatusFace.load();
 }
 
@@ -78,7 +94,7 @@ class _LogoLockupPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const CallLogBackground(
-      child: Center(child: HotlineLogo(height: 220)),
+      child: Center(child: HotlineLogo(height: 240)),
     );
   }
 }
@@ -92,12 +108,12 @@ class _AppBarPreview extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           toolbarHeight: 64,
-          title: const HotlineLogo(height: 44),
+          title: const HotlineLogo(height: 58),
           actions: const [
             Icon(Icons.refresh),
-            SizedBox(width: 12),
+            SizedBox(width: 16),
             Icon(Icons.settings),
-            SizedBox(width: 12),
+            SizedBox(width: 16),
           ],
         ),
         body: const SizedBox.expand(),
@@ -107,37 +123,48 @@ class _AppBarPreview extends StatelessWidget {
 }
 
 class _SplashPreview extends StatelessWidget {
-  const _SplashPreview();
+  const _SplashPreview({this.photo});
+
+  final ui.Image? photo;
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF3A1F5C), Color(0xFF1B0F2C), Color(0xFF06050A)],
+        if (photo != null)
+          RawImage(image: photo, fit: BoxFit.cover)
+        else
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF3A1F5C), Color(0xFF1B0F2C), Color(0xFF06050A)],
+              ),
             ),
           ),
-        ),
-        const Align(
-          alignment: Alignment.topCenter,
+        const Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xE0060212), Color(0x00000000)],
+                colors: [Color(0x99000000), Color(0x00000000)],
               ),
             ),
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: EdgeInsets.only(top: 12, bottom: 36),
-                child: HotlineLogo(height: 88),
+                padding: EdgeInsets.only(top: 10, bottom: 48),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: 1,
+                  child: HotlineLogo(height: 108),
+                ),
               ),
             ),
           ),

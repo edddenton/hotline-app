@@ -296,7 +296,8 @@ class _LibraryPageState extends State<LibraryPage> {
     return CallLogBackground(
       child: Scaffold(
       appBar: AppBar(
-        title: const HotlineLogo(height: 40),
+        toolbarHeight: 64,
+        title: const HotlineLogo(height: 58),
         actions: [
           IconButton(
             tooltip: 'Refresh',

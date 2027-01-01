@@ -13,13 +13,17 @@ class SplashSyncStatus extends StatelessWidget {
       alignment: Alignment.bottomCenter,
       child: Padding(
         padding: EdgeInsets.only(bottom: inset + 48),
-        child: Text(
-          status,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 13,
-            fontFamily: 'Michroma',
+        child: Material(
+          type: MaterialType.transparency,
+          child: Text(
+            status,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+              fontFamily: 'Michroma',
+              decoration: TextDecoration.none,
+            ),
           ),
         ),
       ),

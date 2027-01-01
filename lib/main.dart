@@ -297,21 +297,27 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
                 fit: StackFit.expand,
                 children: [
                   Image.file(_splashState!.image!, fit: BoxFit.cover),
-                  const Align(
-                    alignment: Alignment.topCenter,
+                  const Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0xE0060212), Color(0x00000000)],
+                          colors: [Color(0x99000000), Color(0x00000000)],
                         ),
                       ),
                       child: SafeArea(
                         bottom: false,
                         child: Padding(
-                          padding: EdgeInsets.only(top: 12, bottom: 36),
-                          child: HotlineLogo(height: 88),
+                          padding: EdgeInsets.only(top: 10, bottom: 48),
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            heightFactor: 1,
+                            child: HotlineLogo(height: 108),
+                          ),
                         ),
                       ),
                     ),

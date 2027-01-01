@@ -7,8 +7,8 @@ import 'hiatus_text.dart';
 
 /// Cover masthead lockup: neon triangles, sliced sun, Hiatus wordmark.
 ///
-/// Proportions follow the magazine cover CSS, in print-rem units:
-/// wordmark 15.4, sun 18, triangles 24 × 17.5.
+/// The sun is sized to the middle "otli" letters, and the triangles sit
+/// around it, matching the magazine cover.
 class HotlineLogo extends StatelessWidget {
   const HotlineLogo({super.key, this.height = 36});
 
@@ -17,18 +17,23 @@ class HotlineLogo extends StatelessWidget {
   static const _wordEm = 15.4;
   static const _wordEw = 2.112;
   static const _wordEh = 0.983;
-  static const _sun = 18.0;
-  static const _triW = 24.0;
-  static const _triH = 17.5;
-  static const _wordTop = 2.42;
-  static const _sunTop = 1.05;
-  static const _triTop = 0.62;
-  static const _pad = 0.55;
+  static const _sun = 25.0;
+  static const _triW = 33.0;
+  static const _triH = 24.0;
+  static const _wordTop = 3.15;
+  static const _sunTop = 0.35;
+  static const _triTop = 0.0;
+  static const _pad = 0.7;
 
-  static double widthFor(double height) => height * aspectRatio;
+  static double get _wordW => _wordEm * _wordEw;
+  static double get _wordH => _wordEm * _wordEh;
+  static double get _contentW => math.max(_wordW, _triW) + _pad * 2;
+  static double get _contentH =>
+      math.max(_wordTop + _wordH, _sunTop + _sun * 0.72) - _triTop + _pad * 2;
 
-  static const aspectRatio = (_wordEm * _wordEw + _pad * 2) /
-      (_wordTop + _wordEm * _wordEh - _triTop + _pad * 2);
+  static double widthFor(double height) => height * (_contentW / _contentH);
+
+  static double get aspectRatio => _contentW / _contentH;
 
   @override
   Widget build(BuildContext context) {
@@ -66,11 +71,7 @@ class _MastheadPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final u = size.height /
-        (HotlineLogo._wordTop +
-            HotlineLogo._wordEm * HotlineLogo._wordEh -
-            HotlineLogo._triTop +
-            HotlineLogo._pad * 2);
+    final u = size.height / HotlineLogo._contentH;
     final originY = HotlineLogo._pad - HotlineLogo._triTop;
 
     _paintMasked(
@@ -81,10 +82,10 @@ class _MastheadPainter extends CustomPainter {
         HotlineLogo._triW * u,
         HotlineLogo._triH * u,
       ),
-      solid: 0.58,
+      solid: 0.56,
       fade: 0.64,
-      gone: 0.72,
-      opacity: 0.95,
+      gone: 0.74,
+      opacity: 1,
       draw: (canvas, box) => _paintTriangles(canvas, box.size),
     );
 
@@ -96,15 +97,15 @@ class _MastheadPainter extends CustomPainter {
         HotlineLogo._sun * u,
         HotlineLogo._sun * u,
       ),
-      solid: 0.54,
-      fade: 0.58,
-      gone: 0.62,
-      opacity: 0.96,
+      solid: 0.62,
+      fade: 0.68,
+      gone: 0.74,
+      opacity: 0.98,
       draw: (canvas, box) => _paintSun(canvas, box.size),
     );
 
-    final wordWidth = HotlineLogo._wordEm * HotlineLogo._wordEw * u;
-    final wordHeight = HotlineLogo._wordEm * HotlineLogo._wordEh * u;
+    final wordWidth = HotlineLogo._wordW * u;
+    final wordHeight = HotlineLogo._wordH * u;
     canvas.save();
     canvas.translate(
       (size.width - wordWidth) / 2,
@@ -124,7 +125,7 @@ class _MastheadPainter extends CustomPainter {
     required void Function(Canvas canvas, Rect box) draw,
   }) {
     canvas.saveLayer(
-      box.inflate(8),
+      box.inflate(10),
       Paint()..color = Color.fromRGBO(255, 255, 255, opacity),
     );
     canvas.save();
@@ -132,17 +133,17 @@ class _MastheadPainter extends CustomPainter {
     draw(canvas, box);
     canvas.restore();
     canvas.drawRect(
-      box.inflate(8),
+      box.inflate(10),
       Paint()
         ..blendMode = BlendMode.dstIn
         ..shader = ui.Gradient.linear(
           Offset(box.left, box.top),
           Offset(box.left, box.bottom),
-          [
-            const Color(0xFFFFFFFF),
-            const Color(0xFFFFFFFF),
-            const Color(0x66FFFFFF),
-            const Color(0x00FFFFFF),
+          const [
+            Color(0xFFFFFFFF),
+            Color(0xFFFFFFFF),
+            Color(0x99FFFFFF),
+            Color(0x00FFFFFF),
           ],
           [0, solid, fade, gone],
         ),
@@ -154,7 +155,8 @@ class _MastheadPainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / 360, size.height / 320);
     final scale = math.min(size.width / 360, size.height / 320);
-    final minStroke = 1.35 / scale;
+    // Keep the neon outlines readable even when the lockup is app-bar sized.
+    final minStroke = 2.1 / scale;
 
     void triangle(List<Offset> points, Color color, double width, double degrees) {
       canvas.save();
@@ -179,20 +181,20 @@ class _MastheadPainter extends CustomPainter {
 
     triangle(
       const [Offset(180, 28), Offset(300, 250), Offset(60, 250)],
-      const Color(0xE63BE6EA),
-      1.45,
+      const Color(0xFF3BE6EA),
+      1.8,
       -9,
     );
     triangle(
       const [Offset(180, 16), Offset(318, 268), Offset(42, 268)],
-      const Color(0xF2FF2E93),
-      1.5,
+      const Color(0xFFFF2E93),
+      2.0,
       10,
     );
     triangle(
       const [Offset(180, 52), Offset(278, 236), Offset(82, 236)],
-      const Color(0x99A6F6F7),
-      1.0,
+      const Color(0xFFA6F6F7),
+      1.5,
       -16,
     );
     canvas.restore();
