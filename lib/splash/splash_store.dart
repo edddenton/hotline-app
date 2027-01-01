@@ -84,6 +84,8 @@ class SplashStore {
     var winnerRank = -1;
     Map<String, dynamic>? splashFromCopies;
     var splashRank = -1;
+    Map<String, dynamic>? newestMeta;
+    DateTime? newestAt;
     var unread = 0;
     for (final node in copies) {
       try {
@@ -101,6 +103,10 @@ class SplashStore {
         if (meta['splash'] is Map && rank >= splashRank) {
           splashFromCopies = meta;
           splashRank = rank;
+        }
+        if (newestAt == null || node.createdAt.isAfter(newestAt)) {
+          newestAt = node.createdAt;
+          newestMeta = meta;
         }
       } catch (error) {
         unread++;
@@ -123,11 +129,19 @@ class SplashStore {
     }
     await _metaFile.writeAsString(jsonEncode(winner), flush: true);
     if (copies.length > 1 && unread == 0 && client.isLoggedIn) {
-      await client.uploadTextFile(
-        folderPath: '/Hotline/app',
-        name: 'settings.json',
-        contents: jsonEncode(winner),
-      );
+      if (newestMeta != null && _sameSettings(newestMeta, winner)) {
+        client.diagnostics.add('settings heal skip upload newest matches');
+        await client.confirmAndDedupe(
+          folderPath: '/Hotline/app',
+          name: 'settings.json',
+        );
+      } else {
+        await client.uploadTextFile(
+          folderPath: '/Hotline/app',
+          name: 'settings.json',
+          contents: jsonEncode(winner),
+        );
+      }
     } else if (copies.length > 1) {
       debugPrint(
         'Hotline settings: left ${copies.length} settings.json copies because $unread could not be read.',
@@ -191,6 +205,21 @@ class SplashStore {
       );
     }
   }
+}
+
+bool _sameSettings(Map<String, dynamic> left, Map<String, dynamic> right) {
+  return jsonEncode(_sortedSettings(left)) == jsonEncode(_sortedSettings(right));
+}
+
+Object? _sortedSettings(Object? value) {
+  if (value is Map) {
+    final keys = value.keys.map((key) => key.toString()).toList()..sort();
+    return {for (final key in keys) key: _sortedSettings(value[key])};
+  }
+  if (value is List) {
+    return [for (final item in value) _sortedSettings(item)];
+  }
+  return value;
 }
 
 /// Newer settings win. `ts` is preferred; MEGA mtime is the fallback.

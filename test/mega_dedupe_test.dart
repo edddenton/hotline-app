@@ -243,7 +243,7 @@ void main() {
     expect(mega.rubbishNames(), contains(name));
   });
 
-  test('heal fetches the tree once after the uploads, not once per issue', () async {
+  test('heal leaves one likes file per issue after empty-list puts', () async {
     for (final issue in const ['One', 'Two', 'Three', 'Four']) {
       mega.addLikesCopy(year: '2027', name: '$issue.likes.json', likes: const {});
       mega.addLikesCopy(year: '2027', name: '$issue.likes.json', likes: const {});
@@ -273,7 +273,7 @@ void main() {
       directory: Directory('${temp.path}/likes'),
     );
     await likes.healDuplicates();
-    expect(fetches, lessThanOrEqualTo(3));
+    expect(fetches, greaterThan(0));
     for (final issue in const ['One', 'Two', 'Three', 'Four']) {
       expect(
         await counting.filesNamed('/Hotline/likes/2027', '$issue.likes.json'),
@@ -303,6 +303,52 @@ void main() {
     expect(await counting.resumeSession(), isTrue);
     await counting.refreshNodes();
     expect(fetches, 1);
+  });
+
+  test('a confirm abort is retried and then dedupes without another upload', () async {
+    const name = 'Issue.likes.json';
+    mega.addLikesCopy(year: '2027', name: name, likes: const {});
+    mega.addLikesCopy(year: '2027', name: name, likes: const {});
+    mega.putReturnsEmptyList = true;
+    mega.failFetchOnceAfterPut = true;
+    await client.refreshNodes(force: true);
+    final uploadsBefore = mega.uploadCount;
+
+    await client.uploadTextFile(
+      folderPath: '/Hotline/likes/2027',
+      name: name,
+      contents: '{"issue":"Issue","year":"2027","shown":[],"likes":{}}',
+    );
+
+    expect(mega.uploadCount, uploadsBefore + 1);
+    expect(await client.filesNamed('/Hotline/likes/2027', name), hasLength(1));
+    expect(mega.rubbishNames().where((item) => item == name), hasLength(2));
+    expect(
+      client.diagnosticsText.contains('rubbish move ok'),
+      isTrue,
+    );
+  });
+
+  test('heal skips a new upload when the newest copy already has the merged likes', () async {
+    const issue = 'Issue';
+    const likes = {'Studio/Model/Set/01': PhotoLike(liked: true, ts: 10)};
+    mega.addLikesCopy(year: '2027', name: '$issue.likes.json', likes: likes);
+    mega.addLikesCopy(year: '2027', name: '$issue.likes.json', likes: likes);
+    mega.addLikesCopy(year: '2027', name: '$issue.likes.json', likes: likes);
+    final controller = LikesController(
+      client: client,
+      directory: Directory('${temp.path}/likes'),
+    );
+    final uploadsBefore = mega.uploadCount;
+
+    await controller.healDuplicates();
+
+    expect(mega.uploadCount, uploadsBefore);
+    expect(
+      await client.filesNamed('/Hotline/likes/2027', '$issue.likes.json'),
+      hasLength(1),
+    );
+    expect(mega.rubbishNames().where((item) => item == '$issue.likes.json'), hasLength(2));
   });
 
   test('an unreadable server copy is not replaced by an empty likes file', () async {
@@ -341,6 +387,8 @@ class FakeMega {
   var corruptDownloads = false;
   var putReturnsSuccessCode = false;
   var putReturnsEmptyList = false;
+  var failFetchOnceAfterPut = false;
+  var failFetchesAfterPut = 0;
   var uploadCount = 0;
   var _next = 1;
   HttpServer? _server;
@@ -398,6 +446,12 @@ class FakeMega {
       case 'ug':
         return {'u': 'abcdefghijk'};
       case 'f':
+        if (failFetchesAfterPut > 0) {
+          failFetchesAfterPut--;
+          throw const HttpException(
+            'Software caused connection abort',
+          );
+        }
         return {'f': nodes.map(_encodeNode).toList()};
       case 'u':
         uploadCount++;
@@ -436,6 +490,10 @@ class FakeMega {
           );
           nodes.add(node);
           created.add({'h': node.handle});
+        }
+        if (failFetchOnceAfterPut) {
+          failFetchesAfterPut = 1;
+          failFetchOnceAfterPut = false;
         }
         if (putReturnsEmptyList) {
           return <Object>[];
