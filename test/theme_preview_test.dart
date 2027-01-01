@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotline/theme/call_log_background.dart';
 import 'package:hotline/theme/hiatus_text.dart';
+import 'package:hotline/theme/hotline_logo.dart';
 import 'package:hotline/theme/hotline_theme.dart';
 import 'package:hotline/ui/splash_sync_status.dart';
 import 'package:material_ui/material_ui.dart';
@@ -79,7 +80,7 @@ class _LibraryPreview extends StatelessWidget {
     return CallLogBackground(
       child: Scaffold(
         appBar: AppBar(
-          title: const HotlineLogo(height: 26),
+          title: const HotlineLogo(height: 40),
           actions: const [
             Icon(Icons.refresh),
             SizedBox(width: 12),
@@ -190,7 +191,7 @@ class _SplashPreview extends StatelessWidget {
               bottom: false,
               child: Padding(
                 padding: EdgeInsets.only(top: 12, bottom: 36),
-                child: HotlineLogo(height: 42),
+                child: HotlineLogo(height: 88),
               ),
             ),
           ),

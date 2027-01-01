@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotline/theme/hiatus_text.dart';
+import 'package:hotline/theme/hotline_logo.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

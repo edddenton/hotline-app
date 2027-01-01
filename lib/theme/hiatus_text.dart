@@ -48,17 +48,6 @@ class HiatusText extends StatelessWidget {
   }
 }
 
-class HotlineLogo extends StatelessWidget {
-  const HotlineLogo({super.key, this.height = 28});
-
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return HiatusText('Hotline', height: height);
-  }
-}
-
 class HiatusFace {
   HiatusFace(this._data);
 

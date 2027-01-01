@@ -17,6 +17,7 @@ import 'mega/mega_models.dart';
 import 'settings/app_settings.dart';
 import 'ui/diagnostics.dart';
 import 'theme/hiatus_text.dart';
+import 'theme/hotline_logo.dart';
 import 'theme/hotline_theme.dart';
 import 'ui/splash_sync_status.dart';
 import 'ui/library_page.dart';
@@ -310,7 +311,7 @@ class _HotlineAppState extends State<HotlineApp> with WidgetsBindingObserver {
                         bottom: false,
                         child: Padding(
                           padding: EdgeInsets.only(top: 12, bottom: 36),
-                          child: HotlineLogo(height: 42),
+                          child: HotlineLogo(height: 88),
                         ),
                       ),
                     ),
