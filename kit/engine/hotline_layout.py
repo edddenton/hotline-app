@@ -9,7 +9,7 @@ Page order: 1 cover (photo #1) · 2 Call Log (TOC + preview strip) · blocks · 
   - SECTION blocks: dict(section="Section title", commentary="" (optional), photos=[...]) -> a section title page
     (no block name), then the photos one per page. Listed in the Call Log under the section title.
 Cover photo: build_issue() writes a split-toned copy (src/cover/<name>-synthwave.jpg) for the cover only; interior photos are never touched.
-Display text (Streamster, Wheel Turn) is drawn as SVG outlines by hotline_text.dsp (no font files ship).
+Display text (Hiatus, Michroma) is drawn as SVG outlines by hotline_text.dsp (no font files ship).
 Images: every src is written RELATIVE to the output folder (copy photos into OUT/src/ first).
 Fonts: the OFL fonts are copied into OUT/fonts/ and loaded with paths relative to index.html, so the output folder
 works when opened locally (file://) and when hosted.
@@ -192,19 +192,19 @@ def resolve_branding(issue):
 def display_strings(issue, cover, blocks, links=None):
     """Every string that will be drawn as SVG outlines, with the display font used: [(text, font, where)]."""
     L = issue["labels"]
-    out = [(issue["masthead"], "streamster", "masthead title"),
-           (issue.get("edition_sub") or issue.get("date_long", ""), "wheelturn", "masthead subtitle / date"),
-           (L["toc_title"], "streamster", "labels.toc_title")]
+    out = [(issue["masthead"], "hiatus", "masthead title"),
+           (issue.get("edition_sub") or issue.get("date_long", ""), "michroma", "masthead subtitle / date"),
+           (L["toc_title"], "hiatus", "labels.toc_title")]
     if links:
-        out.append((L["links_title"], "streamster", "labels.links_title"))
+        out.append((L["links_title"], "hiatus", "labels.links_title"))
     for b in blocks:
         if b.get("section"):
-            out.append((b["section"], "streamster", "section title"))
+            out.append((b["section"], "hiatus", "section title"))
         elif len(b["photos"]) >= 2:
-            out.append((b.get("name", ""), "streamster", "block name"))
-            if b.get("set_title"): out.append((b["set_title"], "wheelturn", "block set title"))
+            out.append((b.get("name", ""), "hiatus", "block name"))
+            if b.get("set_title"): out.append((b["set_title"], "michroma", "block set title"))
         elif len(b["photos"]) == 1:
-            out.append((b.get("name", ""), "wheelturn", "single-photo block name"))
+            out.append((b.get("name", ""), "michroma", "single-photo block name"))
     return [(t, f, w) for t, f, w in out if t]
 
 
@@ -214,7 +214,7 @@ def check_display_glyphs(issue, cover, blocks, links=None):
     for text, font, where in display_strings(issue, cover, blocks, links):
         miss = missing_glyphs(text, font)
         if miss:
-            warns.append(f"{where}: {text!r} uses characters not in the {font} display font: {' '.join(repr(c) for c in miss)} (they will show as '?')")
+            warns.append(f"{where}: {text!r} uses characters not in the {font} display font: {' '.join(repr(c) for c in miss)} (they fall back to a stand-in or '?')")
     return warns
 
 

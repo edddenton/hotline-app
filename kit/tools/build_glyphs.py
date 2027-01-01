@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Export Streamster + Wheel Turn glyph outlines, advances, kerning and ligatures to hotline-assets/glyphs.json
+"""Export Hiatus + Michroma glyph outlines, advances, kerning and ligatures to hotline-assets/glyphs.json
 so hotline_text.py can draw display text as SVG paths (no font files needed at build time or when hosted).
-Needs fontTools (pip install fonttools). Private font files live in fonts-private/ (personal use only; never publish them on a website).
+Needs fontTools (pip install fonttools). Michroma lives in fonts/michroma/. Hiatus is not in the repository: put Hiatus.ttf in fonts-local/ before regenerating.
 Paths are relative to the kit folder, so this works wherever the kit is unpacked.
 Usage: python tools/build_glyphs.py"""
 import json
@@ -12,8 +12,8 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.boundsPen import BoundsPen
 
 T = Path(__file__).resolve().parent.parent
-FONTS = {"streamster": T / "fonts-private/Streamster.ttf", "wheelturn": T / "fonts-private/WheelTurn.otf"}
-CHARS = [chr(c) for c in range(32, 127)] + [chr(c) for c in range(160, 256)] + list("\u2018\u2019\u201c\u201d\u2013\u2014\u2026\u2022")
+FONTS = {"hiatus": T / "fonts-local/Hiatus.ttf", "michroma": T / "fonts/michroma/Michroma-Regular.ttf"}
+CHARS = [chr(c) for c in range(32, 127)] + [chr(c) for c in range(160, 256)] + list("\u2018\u2019\u201c\u201d\u2013\u2014\u2026\u2022\u00b7")
 
 def kern_pairs(font, names):
     out = {}
@@ -61,6 +61,8 @@ def ligatures(font):
 
 data = {}
 for key, path in FONTS.items():
+    if not path.is_file():
+        raise SystemExit(f"Missing {path}. See FONTS.md for where to place the font before regenerating glyphs.")
     f = TTFont(path); gs = f.getGlyphSet(); cmap = f.getBestCmap(); upm = f["head"].unitsPerEm
     cm = {c: cmap[ord(c)] for c in CHARS if ord(c) in cmap}
     ligs = ligatures(f)

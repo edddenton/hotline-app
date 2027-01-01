@@ -4,9 +4,9 @@
 <!--
   HOTLINE magazine design · template v2 "synthwave".  Portable design kit: see SETUP-AND-USAGE.md.
   Look: hard synthwave / outrun. Deep black-navy gradients, hot pink + cyan + violet, sunset-orange only inside the sliced sun,
-  plain WHITE Streamster display titles (no glow, no shadow), cyan Wheel Turn labels, thin neon triangles, sliced sun, floor grid.
-  Streamster + Wheel Turn are personal-use fonts: they are NEVER loaded as fonts. Display text is inline SVG outlines made by
-  engine/hotline_text.py (dsp) from engine/hotline-assets/glyphs.json; the font files stay in fonts/hotline-private/.
+  plain WHITE Hiatus display titles (no glow, no shadow), cyan Michroma labels, thin neon triangles, sliced sun, floor grid.
+  Display text is never loaded as a font. It is inline SVG outlines made by
+  engine/hotline_text.py (dsp) from engine/hotline-assets/glyphs.json.
   Small text uses OFL fonts only: Inter Tight, JetBrains Mono, Instrument Serif (fonts/hotline/, copied into every output folder).
   Photos: the cover photo is split-toned (hotline_layout.grade_cover); interior photos are NEVER tinted or filtered.
   Layout engine: engine/hotline_layout.py. Page order:
@@ -129,10 +129,10 @@
               mask-image: linear-gradient(180deg, rgba(0,0,0,.8) 0%, rgba(0,0,0,.2) 60%, transparent 100%); }
     .mb-sun svg, .mb-tri svg, .mb-stars svg { width: 100%; height: 100%; display: block; overflow: visible; }
     .hl-masthead { margin: calc(var(--u) * -1.8) 0 0; padding-right: calc(var(--u) * 0.4); }
-    .hl-masthead .dsp { font-size: calc(var(--u) * 12.2); margin: 0 auto; color: #FFFFFF; filter: none; text-shadow: none; }
-    .hl-edition { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1.1); margin-top: calc(var(--u) * -2.2); }
-    .hl-edition .date { display: block; line-height: 0; }
-    .hl-edition .date .dsp { font-size: max(calc(var(--u) * 1.55), 0.62rem); color: var(--cyan);
+    .hl-masthead .dsp { font-size: calc(var(--u) * 15.4); margin: 0 auto; color: #FFFFFF; filter: none; text-shadow: none; }
+    .hl-edition { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 0.8); margin-top: calc(var(--u) * -0.6); }
+    .hl-edition .date { display: block; line-height: 0; min-width: 0; }
+    .hl-edition .date .dsp { font-size: max(calc(var(--u) * 1.22), 0.58rem); color: var(--cyan);
       filter: drop-shadow(0 0 0.35rem rgba(59,230,234,.9)) drop-shadow(0 0 1.1rem rgba(59,230,234,.55)); }
     .hl-edition .hl-cyan-rule { width: calc(var(--u) * 6.4); flex: 0 0 auto; }
     .hl-edition .hl-cyan-rule::before, .hl-edition .hl-cyan-rule::after { content: ""; position: absolute; top: 50%; width: calc(var(--u) * 0.55); height: calc(var(--u) * 0.55);
@@ -166,7 +166,7 @@
     /* ---------------- TABLE OF CONTENTS: Call Log ---------------- */
     .hl-toc-wrap { position: absolute; left: 3rem; right: 3rem; top: 2.4rem; bottom: 3.2rem; z-index: 3; }
     .hl-toc-head { position: relative; margin-top: 2.2rem; text-align: center; }
-    .hl-toc-head .dsp { font-size: 5.2rem; margin: 0 auto; }
+    .hl-toc-head .dsp { font-size: 6.2rem; margin: 0 auto; }
     .hl-toc-head .sub { margin-top: 0.7rem; font-family: "Instrument Serif", serif; font-style: italic; font-size: calc(14rem / 12); color: var(--haze); }
     .hl-previews { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.9rem; margin: 2.2rem 0 0; }
     .hl-previews figure { position: relative; aspect-ratio: 3 / 4; overflow: hidden; background: #000;
@@ -231,9 +231,9 @@
     .intro-head .bg .trisvg { position: absolute; left: -14%; right: -14%; top: 50%; aspect-ratio: 360 / 320; transform: translateY(-52%); opacity: .55; }
     .intro-head .bg svg { width: 100%; height: 100%; display: block; overflow: visible; }
     .intro-name { position: relative; z-index: 1; width: 100%; }
-    .intro-name .dsp { font-size: 5.6rem; margin: 0 auto; }
+    .intro-name .dsp { font-size: 6.6rem; margin: 0 auto; }
     .intro-set { position: relative; z-index: 1; margin-top: 1.1rem; }
-    .intro-set .dsp { font-size: 1.7rem; margin: 0 auto; color: var(--cyan); }
+    .intro-set .dsp { font-size: 1.35rem; margin: 0 auto; color: var(--cyan); }
     .intro .hl-neon-rule { width: 15rem; margin: 1.6rem auto 1.8rem; }
     .intro-text { font-family: "Instrument Serif", serif; font-style: italic; font-size: calc(17rem / 12); line-height: 1.45; color: var(--chrome); }
     .intro-count { margin-top: 2.2rem; display: flex; justify-content: center; gap: 1.6rem;
@@ -241,7 +241,7 @@
     .intro-count span + span::before { content: "·"; margin-right: 1.6rem; color: var(--smoke); }
     .is-section .intro-head .bg { width: min(36rem, 100%); }
     .is-section .intro-head .bg .sunsvg { opacity: .85; }
-    .is-section .intro-name .dsp { font-size: 7rem; }
+    .is-section .intro-name .dsp { font-size: 8.2rem; }
     .is-section .intro-kicker { position: relative; z-index: 1; margin-top: 0.4rem; display: flex; justify-content: center; }
     .is-section .intro-kicker .dsp { font-size: 1.15rem; color: var(--cyan); }
 
@@ -267,7 +267,7 @@
     /* ---------------- LINKS PAGE ---------------- */
     .hoard { position: relative; z-index: 3; padding: 3.6rem 4.2rem 4.8rem; }
     .hoard h2 { margin-top: 2rem; }
-    .hoard h2 .dsp { font-size: 5.2rem; margin: 0 auto; }
+    .hoard h2 .dsp { font-size: 6.2rem; margin: 0 auto; }
     .hoard .sub { text-align: center; font-family: "Instrument Serif", serif; font-style: italic; font-size: calc(14rem / 12); color: var(--haze); margin: 0.9rem 0 1.4rem; }
     .hoard .rule { width: 15rem; margin: 0 auto 2rem; }
     .hoard ul { list-style: none; }
@@ -456,8 +456,8 @@
     </div>
     <div class="hl-mast-in">
       <div class="hl-status"><span><span class="dot"></span>{% if issue.line %}<span class="live">{{ issue.line }}</span> · {% endif %}{{ L.cover_status }}</span>{% if issue.sample %}<span class="pill">Sample</span>{% endif %}<span>{{ issue.date_mono }}{% if issue.time %} · {{ issue.time }}{% endif %}</span></div>
-      <h1 class="hl-masthead">{{ dsp(issue.masthead, "streamster") }}</h1>
-      <div class="hl-edition"><span class="hl-cyan-rule left"></span><span class="date">{{ dsp(issue.edition_sub or issue.date_long, "wheelturn", track=0.22, upper=True) }}</span><span class="hl-cyan-rule right"></span></div>
+      <h1 class="hl-masthead">{{ dsp(issue.masthead, "hiatus") }}</h1>
+      <div class="hl-edition"><span class="hl-cyan-rule left"></span><span class="date">{{ dsp(issue.edition_sub or issue.date_long, "michroma", track=0.06, upper=True) }}</span><span class="hl-cyan-rule right"></span></div>
     </div>
   </header>
   <img class="m-art hl-cover-art" src="{{ cover.src_graded or cover.src }}" alt="Cover photo, #{{ cover.number }}" data-photo-id="{{ issue.photo_prefix }}/{{ '%02d' % cover.number }}" style="--obj-pos: {{ cover.obj_pos }};{% if cover.obj_pos_m %} --obj-pos-m: {{ cover.obj_pos_m }};{% endif %}">
@@ -486,7 +486,7 @@
   <div class="hl-horizon m-hide-flow" aria-hidden="true">{{ floor('t' ~ page.number) }}</div>
   <div class="hl-toc-wrap m-flow">
     <div class="hl-status"><span><span class="dot"></span>{% if issue.line %}{{ issue.line }} · {% endif %}{{ L.toc_status }}</span><span>{{ issue.edition }}</span></div>
-    <div class="hl-toc-head"><h2>{{ dsp(L.toc_title, "streamster") }}</h2><p class="sub">{{ page.sub }}</p></div>
+    <div class="hl-toc-head"><h2>{{ dsp(L.toc_title, "hiatus") }}</h2><p class="sub">{{ page.sub }}</p></div>
     <div class="hl-previews">
       {% for p in page.previews %}<figure><img src="{{ p.src }}" alt="Preview, #{{ p.number }}" style="--obj-pos: {{ p.obj_pos or '50% 25%' }};"><span class="num-badge">#{{ '%02d' % p.number }}</span></figure>{% endfor %}
     </div>
@@ -511,9 +511,9 @@
     <div class="hl-status"><span><span class="dot"></span>{{ L.section_kicker if page.kind == 'section' else L.intro_kicker }}{% if issue.line %} · {{ issue.line }}{% endif %}</span></div>
     <div class="intro-head">
       <div class="bg" aria-hidden="true"><div class="trisvg">{{ tri() }}</div><div class="sunsvg">{{ sun('p' ~ page.number) }}</div></div>
-      <h2 class="intro-name">{{ dsp(page.name, "streamster", wrap=(None if page.kind == 'section' else 6.9)) }}</h2>
+      <h2 class="intro-name">{{ dsp(page.name, "hiatus", wrap=(None if page.kind == 'section' else 6.9)) }}</h2>
     </div>
-    {% if page.kind != 'section' and page.set_title %}<p class="intro-set">{{ dsp(page.set_title, "wheelturn", wrap=21, track=0.14, upper=True) }}</p>{% endif %}
+    {% if page.kind != 'section' and page.set_title %}<p class="intro-set">{{ dsp(page.set_title, "michroma", wrap=18, track=0.04, upper=True) }}</p>{% endif %}
     <div class="hl-neon-rule"></div>
     {% if page.commentary %}<p class="intro-text">{{ page.commentary }}</p>{% endif %}
     <div class="intro-count"><span>{{ page.count }} {{ L.count_word_one if page.count == 1 else L.count_word }}</span><span>{{ page.range }}</span></div>
@@ -522,7 +522,7 @@
 </section>
 {% elif page.kind == 'photos' %}
 <section class="page interior hl-photo">
-  {% if page.kicker %}<div class="hl-single-kicker m-flow" style="--kt: {{ '%.2f' % (page.kicker_y * 6) }}rem;"><span class="hl-neon-rule"></span><span>{{ L.single_kicker }}</span><b>{{ dsp(page.kicker, "wheelturn", track=0.14, upper=True) }}</b><span>{{ page.kicker_set }}</span><span class="hl-neon-rule"></span></div>{% endif %}
+  {% if page.kicker %}<div class="hl-single-kicker m-flow" style="--kt: {{ '%.2f' % (page.kicker_y * 6) }}rem;"><span class="hl-neon-rule"></span><span>{{ L.single_kicker }}</span><b>{{ dsp(page.kicker, "michroma", track=0.04, upper=True) }}</b><span>{{ page.kicker_set }}</span><span class="hl-neon-rule"></span></div>{% endif %}
   {% for b in page.boxes %}
   <div class="box" style="--l: {{ '%.3f' % (b.x * 6) }}rem; --t: {{ '%.3f' % (b.y * 6) }}rem; --w: {{ '%.3f' % (b.w * 6) }}rem; --h: {{ '%.3f' % ((b.h + b.cap_h) * 6) }}rem;">
     <div class="frame" style="--fh: {{ '%.3f' % (b.h * 6) }}rem;">
@@ -541,7 +541,7 @@
   <div class="hl-horizon m-hide-flow" aria-hidden="true">{{ floor('l' ~ page.number) }}</div>
   <div class="hoard{{ " tight" if page.links | length > 14 else "" }}">
     <div class="hl-status"><span><span class="dot"></span>{% if issue.line %}{{ issue.line }} · {% endif %}{{ L.links_status }}</span><span>{{ issue.date_mono }}</span></div>
-    <h2>{{ dsp(L.links_title, "streamster") }}</h2>
+    <h2>{{ dsp(L.links_title, "hiatus") }}</h2>
     <p class="sub">{{ page.sub }}</p>
     <div class="rule hl-neon-rule"></div>
     <ul>
