@@ -317,8 +317,13 @@ class MegaClient {
       MegaNode? next;
       for (final node in _nodes) {
         if (node.parentHandle == current!.handle && node.name == segment) {
-          next = node;
-          break;
+          // Prefer a folder when MEGA has same-name siblings.
+          if (next == null || (!next.isFolder && node.isFolder)) {
+            next = node;
+          }
+          if (node.isFolder) {
+            break;
+          }
         }
       }
       if (next == null) {
@@ -428,9 +433,13 @@ class MegaClient {
   }
 
   MegaNode? _parseNode(Map<String, dynamic> raw) {
-    final handle = raw['h'] as String?;
-    final type = raw['t'] as int?;
-    if (handle == null || type == null) {
+    final handleValue = raw['h'];
+    final handle = handleValue is String ? handleValue : handleValue?.toString();
+    final typeValue = raw['t'];
+    final type = typeValue is num
+        ? typeValue.toInt()
+        : int.tryParse('$typeValue');
+    if (handle == null || handle.isEmpty || type == null) {
       return null;
     }
     final kind = switch (type) {
@@ -487,7 +496,7 @@ class MegaClient {
     final timestamp = (raw['ts'] as num?)?.toInt() ?? 0;
     return MegaNode(
       handle: handle,
-      parentHandle: raw['p'] as String?,
+      parentHandle: raw['p']?.toString(),
       kind: kind,
       name: name,
       size: (raw['s'] as num?)?.toInt() ?? 0,
@@ -733,23 +742,98 @@ class MegaClient {
     if (!node.isFile) {
       throw MegaException('Hotline will not move that MEGA node.');
     }
-    final parent = node.parentHandle == null ? null : nodeByHandle(node.parentHandle!);
+    final parent = node.parentHandle == null
+        ? null
+        : nodeByHandle(node.parentHandle!);
     if (parent == null) {
       throw MegaException('Hotline will not move that MEGA node.');
     }
     _assertWritableFile('${_pathOf(parent)}/${node.name}');
-    MegaNode? rubbish;
-    for (final candidate in _nodes) {
-      if (candidate.kind == MegaNodeKind.trash) {
-        rubbish = candidate;
-        break;
+    final rubbish = await _rubbishBin();
+    // Official clients move to the rubbish node handle. `i` is the move
+    // idempotence token the MEGA SDK sends on every move.
+    await _api({
+      'a': 'm',
+      'n': node.handle,
+      't': rubbish.handle,
+      'i': megaBase64Encode(randomBytes(8)),
+    }, step: 'rubbish');
+    await refreshNodes();
+    final moved = nodeByHandle(node.handle);
+    if (moved != null && moved.parentHandle != rubbish.handle) {
+      throw MegaException(
+        'MEGA did not move ${node.name} to the Rubbish Bin.',
+        step: 'rubbish',
+      );
+    }
+    diagnostics.add('rubbish moved ${node.name} handle=${node.handle}');
+  }
+
+  Future<MegaNode> _rubbishBin() async {
+    MegaNode? find() {
+      for (final candidate in _nodes) {
+        if (candidate.kind == MegaNodeKind.trash) {
+          return candidate;
+        }
       }
+      return null;
+    }
+
+    var rubbish = find();
+    if (rubbish == null) {
+      await refreshNodes();
+      rubbish = find();
     }
     if (rubbish == null) {
-      throw MegaException('MEGA Rubbish Bin was not found.');
+      throw MegaException('MEGA Rubbish Bin was not found.', step: 'rubbish');
     }
-    await _api({'a': 'm', 'n': node.handle, 't': rubbish.handle}, step: 'rubbish');
+    return rubbish;
+  }
+
+  /// Keeps one same-name file and moves every other copy to the Rubbish Bin.
+  Future<void> dedupeNamedFiles({
+    required String folderPath,
+    required String name,
+    String? keepHandle,
+  }) async {
     await refreshNodes();
+    final copies = await filesNamed(folderPath, name);
+    if (copies.length < 2) {
+      return;
+    }
+    MegaNode? kept;
+    if (keepHandle != null) {
+      for (final copy in copies) {
+        if (copy.handle == keepHandle) {
+          kept = copy;
+          break;
+        }
+      }
+    }
+    kept ??= (copies.toList()
+          ..sort((left, right) => right.createdAt.compareTo(left.createdAt)))
+        .first;
+    final failures = <String>[];
+    for (final copy in copies) {
+      if (copy.handle == kept.handle) {
+        continue;
+      }
+      try {
+        await moveOwnedFileToRubbish(copy);
+      } catch (error) {
+        failures.add('${copy.handle}: $error');
+        diagnostics.add('rubbish failed ${copy.name} handle=${copy.handle} error=$error');
+      }
+    }
+    await refreshNodes();
+    final left = await filesNamed(folderPath, name);
+    if (left.length != 1 || failures.isNotEmpty) {
+      throw MegaException(
+        'MEGA still has ${left.length} copies of $name after cleanup.'
+        '${failures.isEmpty ? '' : ' ${failures.join('; ')}'}',
+        step: 'rubbish',
+      );
+    }
   }
 
   /// Uploads a new file, then moves older same-name copies to the Rubbish Bin.
@@ -803,15 +887,19 @@ class MegaClient {
     if (put is! Map) {
       throw MegaException('MEGA did not store the uploaded file.', step: 'upload');
     }
-    await refreshNodes();
-    final copies = await filesNamed(folderPath, name);
-    if (copies.length < 2) {
-      return;
+    String? keepHandle;
+    final stored = put['f'];
+    if (stored is List && stored.isNotEmpty && stored.first is Map) {
+      final handle = (stored.first as Map)['h'];
+      if (handle is String && handle.isNotEmpty) {
+        keepHandle = handle;
+      }
     }
-    copies.sort((left, right) => right.createdAt.compareTo(left.createdAt));
-    for (final older in copies.skip(1)) {
-      await moveOwnedFileToRubbish(older);
-    }
+    await dedupeNamedFiles(
+      folderPath: folderPath,
+      name: name,
+      keepHandle: keepHandle,
+    );
   }
 
   Future<String> downloadTextFile(MegaNode node) async {

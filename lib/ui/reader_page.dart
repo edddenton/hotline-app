@@ -205,13 +205,17 @@ class _ReaderPageState extends State<ReaderPage> {
       }
     }
     if (type == 'ready') {
+      await _waitForMega();
       final likes = await widget.likes.load(
         year: widget.year,
         issue: widget.issueName,
         shown: shown,
       );
       _likes = likes;
-      await _applyLikes(likes);
+      await _applyLikes(likes, shown: shown);
+      if (!widget.likes.client.isLoggedIn) {
+        unawaited(_reloadLikesWhenSignedIn(shown));
+      }
       return;
     }
     if (type == 'like' && decoded['id'] is String) {
@@ -228,7 +232,7 @@ class _ReaderPageState extends State<ReaderPage> {
         ts: (decoded['ts'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
       );
       _likes = updated;
-      await _applyLikes(updated);
+      await _applyLikes(updated, shown: shown);
       return;
     }
     if (type == 'splash' && decoded['id'] is String) {
@@ -252,7 +256,38 @@ class _ReaderPageState extends State<ReaderPage> {
     }
   }
 
-  Future<void> _applyLikes(LikesFile likes) async {
+  Future<void> _waitForMega() async {
+    for (var attempt = 0; attempt < 160 && !widget.likes.client.isLoggedIn; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+  }
+
+  Future<void> _reloadLikesWhenSignedIn(List<String> shown) async {
+    await _waitForMega();
+    if (!mounted || !widget.likes.client.isLoggedIn) {
+      return;
+    }
+    final likes = await widget.likes.load(
+      year: widget.year,
+      issue: widget.issueName,
+      shown: shown,
+    );
+    _likes = likes;
+    await _applyLikes(likes, shown: shown);
+  }
+
+  Future<void> _applyLikes(LikesFile likes, {List<String> shown = const []}) async {
+    final likedIds = likes.likes.entries
+        .where((entry) => entry.value.liked)
+        .map((entry) => entry.key)
+        .toList();
+    if (shown.isNotEmpty &&
+        likedIds.isNotEmpty &&
+        likedIds.every((id) => !shown.contains(id))) {
+      debugPrint(
+        'Hotline likes: ${likedIds.length} saved likes do not match this issue\'s photo IDs.',
+      );
+    }
     final payload = jsonEncode(
       likes.likes.map((key, value) => MapEntry(key, value.toJson())),
     );

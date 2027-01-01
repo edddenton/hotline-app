@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 import '../mega/mega_client.dart';
 import '../reader/original_image.dart';
@@ -81,10 +82,14 @@ class SplashStore {
     }
     Map<String, dynamic>? winner;
     var winnerRank = -1;
+    Map<String, dynamic>? splashFromCopies;
+    var splashRank = -1;
+    var unread = 0;
     for (final node in copies) {
       try {
         final decoded = jsonDecode(await client.downloadTextFile(node));
         if (decoded is! Map) {
+          unread++;
           continue;
         }
         final meta = decoded.map((key, value) => MapEntry(key.toString(), value));
@@ -93,10 +98,20 @@ class SplashStore {
           winner = meta;
           winnerRank = rank;
         }
-      } catch (_) {}
+        if (meta['splash'] is Map && rank >= splashRank) {
+          splashFromCopies = meta;
+          splashRank = rank;
+        }
+      } catch (error) {
+        unread++;
+        debugPrint('Hotline settings: could not read settings.json copy ${node.handle}: $error');
+      }
     }
     if (winner == null) {
       return;
+    }
+    if (winner['splash'] == null && splashFromCopies != null) {
+      winner = {...winner, 'splash': splashFromCopies['splash']};
     }
     await directory.create(recursive: true);
     final local = await loadLocal();
@@ -107,11 +122,15 @@ class SplashStore {
       };
     }
     await _metaFile.writeAsString(jsonEncode(winner), flush: true);
-    if (copies.length > 1 && client.isLoggedIn) {
+    if (copies.length > 1 && unread == 0 && client.isLoggedIn) {
       await client.uploadTextFile(
         folderPath: '/Hotline/app',
         name: 'settings.json',
         contents: jsonEncode(winner),
+      );
+    } else if (copies.length > 1) {
+      debugPrint(
+        'Hotline settings: left ${copies.length} settings.json copies because $unread could not be read.',
       );
     }
   }
