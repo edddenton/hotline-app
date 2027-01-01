@@ -68,8 +68,8 @@ Unit tests cover cover/issue matching, cache lookup and recovery, and MEGA crypt
 GitHub Actions builds only when a tag matching `v*` is pushed:
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.2.1
+git push origin v0.2.1
 ```
 
 The workflow runs analyze/tests, builds the Android APK on Ubuntu and a Windows zip on `windows-latest`, then attaches both files to the GitHub Release for that tag. The Android job requires the release signing secrets listed above.

@@ -84,7 +84,7 @@ jobs:
           apk="build/app/outputs/flutter-apk/app-release.apk"
           apksigner="$(ls -1 "${ANDROID_HOME}/build-tools/"*/apksigner | sort | tail -n 1)"
           expected="b52c90a1d6fc8ae3f7b91230f680b2db3a86b6e619e49195cb40068bb04045a6"
-          actual="$("$apksigner" verify --print-certs "$apk" | awk -F': ' '/SHA-256 digest:/ { print $2; exit }' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          actual="$("$apksigner" verify --print-certs "$apk" | bash tool/apk_cert_sha256.sh)"
           if [ "$actual" != "$expected" ]; then
             echo "APK signing certificate SHA-256 does not match the expected release certificate."
             echo "Expected: ${expected}"
