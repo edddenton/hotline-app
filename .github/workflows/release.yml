@@ -37,7 +37,65 @@ jobs:
           flutter-version: 3.50.4
           cache: true
       - run: flutter pub get
+      - name: Require Android release signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "Missing required secret: ${name}"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Android release signing secrets are not configured. Refusing to ship a debug-signed APK."
+            exit 1
+          fi
+      - name: Prepare release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keystore_path="${RUNNER_TEMP}/hotline-release.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
+          if [ ! -s "$keystore_path" ]; then
+            echo "Decoded Android keystore is empty."
+            exit 1
+          fi
+          {
+            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'storeFile=%s\n' "$keystore_path"
+          } > android/key.properties
       - run: flutter build apk --release
+      - name: Verify release signing certificate
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          apksigner="$(ls -1 "${ANDROID_HOME}/build-tools/"*/apksigner | sort | tail -n 1)"
+          expected="b52c90a1d6fc8ae3f7b91230f680b2db3a86b6e619e49195cb40068bb04045a6"
+          actual="$("$apksigner" verify --print-certs "$apk" | awk -F': ' '/SHA-256 digest:/ { print $2; exit }' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [ "$actual" != "$expected" ]; then
+            echo "APK signing certificate SHA-256 does not match the expected release certificate."
+            echo "Expected: ${expected}"
+            echo "Actual: ${actual:-missing}"
+            exit 1
+          fi
+          echo "APK signing certificate SHA-256 matches the release certificate."
+      - name: Delete signing files
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/hotline-release.p12" android/key.properties
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk

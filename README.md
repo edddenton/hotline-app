@@ -39,7 +39,20 @@ Android output: `build/app/outputs/flutter-apk/app-release.apk`
 
 Windows output: `build/windows/x64/runner/Release/` (copy the whole folder)
 
-The release APK is currently signed with the debug key so the PoC can be sideloaded. Use a private release keystore before any wider distribution.
+Local `flutter run` and debug builds use the debug key and do not need a release keystore. A local `flutter build apk --release` also falls back to the debug key when `android/key.properties` is absent.
+
+## Android release signing
+
+Tagged releases sign the APK with a private PKCS12 keystore. The workflow reads these GitHub Actions repository secrets and never prints their values:
+
+- `ANDROID_KEYSTORE_BASE64`: base64 of the PKCS12 keystore
+- `ANDROID_KEYSTORE_PASSWORD`: keystore password
+- `ANDROID_KEY_ALIAS`: key alias
+- `ANDROID_KEY_PASSWORD`: key password
+
+The Android job decodes the keystore to a temporary file outside the repository, writes `android/key.properties` for that build, and deletes both files afterward. `android/key.properties` is gitignored. If any secret is missing, the release job fails instead of publishing a debug-signed APK. After the build, CI checks that the APK certificate SHA-256 matches the release certificate and fails if it does not.
+
+The first APK signed with this release key cannot upgrade an older debug-signed install. Uninstall the previous build once. Later releases signed with the same key can upgrade in place.
 
 ## Test
 
@@ -55,11 +68,11 @@ Unit tests cover cover/issue matching, cache lookup and recovery, and MEGA crypt
 GitHub Actions builds only when a tag matching `v*` is pushed:
 
 ```bash
-git tag v0.1.6
-git push origin v0.1.6
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
-The workflow runs analyze/tests, builds the Android APK on Ubuntu and a Windows zip on `windows-latest`, then attaches both files to the GitHub Release for that tag.
+The workflow runs analyze/tests, builds the Android APK on Ubuntu and a Windows zip on `windows-latest`, then attaches both files to the GitHub Release for that tag. The Android job requires the release signing secrets listed above.
 
 ## Device notes
 
