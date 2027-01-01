@@ -2,6 +2,8 @@
 
 Proof of concept for a private photo-magazine viewer. One Flutter codebase builds an Android APK and a Windows desktop app. Issues stay on MEGA and are decrypted on the device.
 
+Handover documentation, including the owner's guide, publishing, releases, keys, and troubleshooting, is in [docs/README.md](docs/README.md).
+
 This repository is public. Do not commit MEGA emails, passwords, session tokens, or signing keys.
 
 ## What the PoC does
@@ -65,7 +67,7 @@ flutter test
 
 Unit tests cover cover/issue matching, year and issue sorting, cache lookup, eviction, version comparison, offline session restore, likes merging, upload path limits, and MEGA crypto helpers against known vectors. They do not sign in to MEGA.
 
-Issue publishing is documented in `docs/publishing.md`. Build with:
+Issue publishing is documented in `docs/PUBLISHING_GUIDE.md`. Build with:
 
 ```bash
 python3 kit/make_issue.py --photos /path/to/photos --out /path/to/out --config issue.yaml --single-file
