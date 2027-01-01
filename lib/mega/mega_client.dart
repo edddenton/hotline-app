@@ -188,9 +188,7 @@ class MegaClient {
       );
     }
 
-    diagnostics.add(
-      'login response ${summarizeMegaPayload(loginResponse)}',
-    );
+    diagnostics.add('login response ${summarizeMegaPayload(loginResponse)}');
     final masterKey = aesEcbDecrypt(
       passwordAes,
       megaBase64Decode(loginResponse['k'] as String),
@@ -288,6 +286,10 @@ class MegaClient {
       }
     }
     _nodes = parsed;
+    final trash = parsed
+        .where((node) => node.kind == MegaNodeKind.trash)
+        .length;
+    diagnostics.add('fetch nodes parsed=${parsed.length} rubbishNodes=$trash');
   }
 
   Future<List<MegaNode>> listFolder(String path) async {
@@ -434,7 +436,9 @@ class MegaClient {
 
   MegaNode? _parseNode(Map<String, dynamic> raw) {
     final handleValue = raw['h'];
-    final handle = handleValue is String ? handleValue : handleValue?.toString();
+    final handle = handleValue is String
+        ? handleValue
+        : handleValue?.toString();
     final typeValue = raw['t'];
     final type = typeValue is num
         ? typeValue.toInt()
@@ -748,16 +752,29 @@ class MegaClient {
     if (parent == null) {
       throw MegaException('Hotline will not move that MEGA node.');
     }
-    _assertWritableFile('${_pathOf(parent)}/${node.name}');
+    final path = '${_pathOf(parent)}/${node.name}';
+    diagnostics.add('rubbish path=$path');
+    _assertWritableFile(path);
     final rubbish = await _rubbishBin();
+    diagnostics.add(
+      'rubbish move name=${node.name} node=${node.handle} target=${rubbish.handle}',
+    );
     // Official clients move to the rubbish node handle. `i` is the move
     // idempotence token the MEGA SDK sends on every move.
-    await _api({
-      'a': 'm',
-      'n': node.handle,
-      't': rubbish.handle,
-      'i': megaBase64Encode(randomBytes(8)),
-    }, step: 'rubbish');
+    try {
+      final result = await _api({
+        'a': 'm',
+        'n': node.handle,
+        't': rubbish.handle,
+        'i': megaBase64Encode(randomBytes(8)),
+      }, step: 'rubbish');
+      diagnostics.add('rubbish move result=${result is int ? result : 'ok'}');
+    } on MegaException catch (error) {
+      diagnostics.add(
+        'rubbish move failed code=${error.code} step=${error.step} error=$error',
+      );
+      rethrow;
+    }
     await refreshNodes();
     final moved = nodeByHandle(node.handle);
     if (moved != null && moved.parentHandle != rubbish.handle) {
@@ -798,6 +815,7 @@ class MegaClient {
   }) async {
     await refreshNodes();
     final copies = await filesNamed(folderPath, name);
+    diagnostics.add('dedupe $name copies=${copies.length}');
     if (copies.length < 2) {
       return;
     }
@@ -810,9 +828,11 @@ class MegaClient {
         }
       }
     }
-    kept ??= (copies.toList()
-          ..sort((left, right) => right.createdAt.compareTo(left.createdAt)))
-        .first;
+    kept ??=
+        (copies.toList()..sort(
+              (left, right) => right.createdAt.compareTo(left.createdAt),
+            ))
+            .first;
     final failures = <String>[];
     for (final copy in copies) {
       if (copy.handle == kept.handle) {
@@ -822,7 +842,9 @@ class MegaClient {
         await moveOwnedFileToRubbish(copy);
       } catch (error) {
         failures.add('${copy.handle}: $error');
-        diagnostics.add('rubbish failed ${copy.name} handle=${copy.handle} error=$error');
+        diagnostics.add(
+          'rubbish failed ${copy.name} handle=${copy.handle} error=$error',
+        );
       }
     }
     await refreshNodes();
@@ -856,7 +878,10 @@ class MegaClient {
     mac.update(plain);
     final fileKey = packFileKey(aesKey, nonce, mac.finish());
 
-    final uploadInfo = await _api({'a': 'u', 's': encrypted.length}, step: 'upload');
+    final uploadInfo = await _api({
+      'a': 'u',
+      's': encrypted.length,
+    }, step: 'upload');
     if (uploadInfo is! Map || uploadInfo['p'] is! String) {
       throw MegaException('MEGA did not return an upload URL.', step: 'upload');
     }
@@ -866,7 +891,9 @@ class MegaClient {
     request.add(encrypted);
     final response = await request.close();
     final completion = (await utf8.decodeStream(response)).trim();
-    if (response.statusCode != 200 || completion.isEmpty || completion.startsWith('-')) {
+    if (response.statusCode != 200 ||
+        completion.isEmpty ||
+        completion.startsWith('-')) {
       throw MegaException('MEGA upload failed.', step: 'upload');
     }
 
@@ -885,7 +912,10 @@ class MegaClient {
       ],
     }, step: 'upload');
     if (put is! Map) {
-      throw MegaException('MEGA did not store the uploaded file.', step: 'upload');
+      throw MegaException(
+        'MEGA did not store the uploaded file.',
+        step: 'upload',
+      );
     }
     String? keepHandle;
     final stored = put['f'];
@@ -932,12 +962,17 @@ class MegaClient {
       ],
     }, step: 'create folder');
     if (created is! Map) {
-      throw MegaException('MEGA did not create the folder.', step: 'create folder');
+      throw MegaException(
+        'MEGA did not create the folder.',
+        step: 'create folder',
+      );
     }
     await refreshNodes();
     final folder = resolvePath('${_pathOf(parent)}/$name');
     if (folder == null) {
-      throw MegaException('MEGA folder $name was not found after it was created.');
+      throw MegaException(
+        'MEGA folder $name was not found after it was created.',
+      );
     }
     return folder;
   }
@@ -954,7 +989,8 @@ class MegaClient {
   }
 
   void _assertWritableFolder(String path) {
-    final ok = path == '/Hotline/likes' ||
+    final ok =
+        path == '/Hotline/likes' ||
         path == '/Hotline/app' ||
         RegExp(r'^/Hotline/likes/[^/]+$').hasMatch(path);
     if (!ok) {

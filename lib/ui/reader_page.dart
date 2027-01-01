@@ -8,8 +8,10 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart';
 
+import '../likes/likes_apply.dart';
 import '../likes/likes_controller.dart';
 import '../likes/likes_file.dart';
+import '../likes/likes_open.dart';
 import '../reader/lightbox_layout.dart';
 import '../reader/original_image.dart';
 import '../splash/splash_store.dart';
@@ -102,6 +104,10 @@ class _ReaderPageState extends State<ReaderPage> {
           onPageFinished: (_) {
             controller.runJavaScript(hotlineOriginalImageBridge);
             controller.runJavaScript(hotlineLightboxLayoutPatch);
+            final likes = _likes;
+            if (likes != null) {
+              unawaited(_applyLikes(likes));
+            }
           },
           onNavigationRequest: (request) {
             if (isOriginalImageNavigation(request.url, issueUrl: _issueUrl)) {
@@ -205,21 +211,36 @@ class _ReaderPageState extends State<ReaderPage> {
       }
     }
     if (type == 'ready') {
-      await _waitForMega();
-      final likes = await widget.likes.load(
-        year: widget.year,
-        issue: widget.issueName,
-        shown: shown,
+      final likes = await openIssueLikes(
+        readLocal: () => widget.likes.readLocal(widget.year, widget.issueName),
+        loadRemote: () async {
+          await _waitForMega();
+          return widget.likes.load(
+            year: widget.year,
+            issue: widget.issueName,
+            shown: shown,
+          );
+        },
+        apply: (likes) {
+          _likes = likes;
+          unawaited(_applyLikes(likes, shown: shown));
+        },
+        empty: LikesFile(
+          issue: widget.issueName,
+          year: widget.year,
+          shown: shown,
+          likes: {},
+        ),
       );
       _likes = likes;
-      await _applyLikes(likes, shown: shown);
       if (!widget.likes.client.isLoggedIn) {
         unawaited(_reloadLikesWhenSignedIn(shown));
       }
       return;
     }
     if (type == 'like' && decoded['id'] is String) {
-      final current = _likes ??
+      final current =
+          _likes ??
           await widget.likes.load(
             year: widget.year,
             issue: widget.issueName,
@@ -229,7 +250,9 @@ class _ReaderPageState extends State<ReaderPage> {
         current: current,
         photoId: decoded['id'] as String,
         liked: decoded['liked'] == true,
-        ts: (decoded['ts'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        ts:
+            (decoded['ts'] as num?)?.toInt() ??
+            DateTime.now().millisecondsSinceEpoch,
       );
       _likes = updated;
       await _applyLikes(updated, shown: shown);
@@ -257,7 +280,11 @@ class _ReaderPageState extends State<ReaderPage> {
   }
 
   Future<void> _waitForMega() async {
-    for (var attempt = 0; attempt < 160 && !widget.likes.client.isLoggedIn; attempt++) {
+    for (
+      var attempt = 0;
+      attempt < 160 && !widget.likes.client.isLoggedIn;
+      attempt++
+    ) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
   }
@@ -276,7 +303,10 @@ class _ReaderPageState extends State<ReaderPage> {
     await _applyLikes(likes, shown: shown);
   }
 
-  Future<void> _applyLikes(LikesFile likes, {List<String> shown = const []}) async {
+  Future<void> _applyLikes(
+    LikesFile likes, {
+    List<String> shown = const [],
+  }) async {
     final likedIds = likes.likes.entries
         .where((entry) => entry.value.liked)
         .map((entry) => entry.key)
@@ -288,10 +318,11 @@ class _ReaderPageState extends State<ReaderPage> {
         'Hotline likes: ${likedIds.length} saved likes do not match this issue\'s photo IDs.',
       );
     }
-    final payload = jsonEncode(
-      likes.likes.map((key, value) => MapEntry(key, value.toJson())),
+    final liked = likes.likes.values.where((like) => like.liked).length;
+    widget.likes.client.diagnostics.add(
+      'likes apply issue=${widget.issueName} liked=$liked',
     );
-    final script = 'window.hotlineApplyLikes && window.hotlineApplyLikes($payload)';
+    final script = likesApplyScript(likes);
     if (Platform.isWindows) {
       await _windowsController?.executeScript(script);
     } else {
@@ -319,10 +350,8 @@ class _ReaderPageState extends State<ReaderPage> {
       }
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => ImageViewerPage(
-            bytes: bytes,
-            title: 'Original image',
-          ),
+          builder: (_) =>
+              ImageViewerPage(bytes: bytes, title: 'Original image'),
         ),
       );
     } catch (_) {

@@ -29,6 +29,9 @@ class LikesController {
     });
   }
 
+  Future<LikesFile?> readLocal(String year, String issue) =>
+      _readLocal(year, issue);
+
   Future<LikesFile> load({
     required String year,
     required String issue,
@@ -82,7 +85,10 @@ class LikesController {
         issue: current.issue,
         year: current.year,
         shown: current.shown,
-        likes: {...current.likes, photoId: PhotoLike(liked: liked, ts: ts)},
+        likes: {
+          ...current.likes,
+          photoId: PhotoLike(liked: liked, ts: ts),
+        },
       );
       await _writeLocal(next);
       if (!client.isLoggedIn) {
@@ -111,39 +117,37 @@ class LikesController {
   }
 
   /// Collapses every duplicate likes file on MEGA into one unioned copy.
-  Future<void> healDuplicates() {
-    return _serialized(() async {
-      if (!client.isLoggedIn) {
-        return;
+  Future<void> healDuplicates() async {
+    if (!client.isLoggedIn) {
+      return;
+    }
+    await client.refreshNodes();
+    final root = client.resolvePath('/Hotline/likes');
+    if (root == null || !root.isFolder) {
+      return;
+    }
+    for (final yearNode in await client.listFolder('/Hotline/likes')) {
+      if (!yearNode.isFolder || yearNode.name.isEmpty) {
+        continue;
       }
-      await client.refreshNodes();
-      final root = client.resolvePath('/Hotline/likes');
-      if (root == null || !root.isFolder) {
-        return;
-      }
-      for (final yearNode in await client.listFolder('/Hotline/likes')) {
-        if (!yearNode.isFolder || yearNode.name.isEmpty) {
-          continue;
-        }
-        final names = <String>{};
-        for (final node in await client.listFolder(
-          '/Hotline/likes/${yearNode.name}',
-        )) {
-          if (node.isFile && node.name.endsWith('.likes.json')) {
-            names.add(node.name);
-          }
-        }
-        for (final name in names) {
-          final issue = name.substring(0, name.length - '.likes.json'.length);
-          try {
-            await _healIssue(yearNode.name, issue);
-          } catch (error) {
-            debugPrint('Hotline likes heal failed for $issue: $error');
-            client.diagnostics.add('likes heal failed issue=$issue error=$error');
-          }
+      final names = <String>{};
+      for (final node in await client.listFolder(
+        '/Hotline/likes/${yearNode.name}',
+      )) {
+        if (node.isFile && node.name.endsWith('.likes.json')) {
+          names.add(node.name);
         }
       }
-    });
+      for (final name in names) {
+        final issue = name.substring(0, name.length - '.likes.json'.length);
+        try {
+          await _healIssue(yearNode.name, issue);
+        } catch (error) {
+          debugPrint('Hotline likes heal failed for $issue: $error');
+          client.diagnostics.add('likes heal failed issue=$issue error=$error');
+        }
+      }
+    }
   }
 
   Future<void> _healIssue(String year, String issue) async {
@@ -178,7 +182,9 @@ class LikesController {
         return LikesFile.fromJson(map);
       }
     } catch (error) {
-      debugPrint('Hotline likes: local file for $issue could not be read: $error');
+      debugPrint(
+        'Hotline likes: local file for $issue could not be read: $error',
+      );
     }
     return null;
   }
@@ -205,14 +211,18 @@ class LikesController {
         final map = jsonMap(decoded);
         if (map == null) {
           unread++;
-          debugPrint('Hotline likes: $name copy ${node.handle} was not a JSON object.');
+          debugPrint(
+            'Hotline likes: $name copy ${node.handle} was not a JSON object.',
+          );
           continue;
         }
         final parsed = LikesFile.fromJson(map);
         merged = merged == null ? parsed : mergeLikes(merged, parsed);
       } catch (error) {
         unread++;
-        debugPrint('Hotline likes: could not read $name copy ${node.handle}: $error');
+        debugPrint(
+          'Hotline likes: could not read $name copy ${node.handle}: $error',
+        );
         client.diagnostics.add(
           'likes copy unreadable issue=$issue handle=${node.handle} error=$error',
         );

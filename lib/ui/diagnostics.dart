@@ -67,7 +67,7 @@ Future<void> showMegaDiagnostics(BuildContext context, MegaClient client) {
             onPressed: () async {
               await copyMegaDiagnostics(context, client);
             },
-            child: const Text('Copy diagnostics'),
+            child: const Text('Copy/Share log'),
           ),
         ],
       );
