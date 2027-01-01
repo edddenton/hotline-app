@@ -10,6 +10,15 @@ class MegaException implements Exception {
   String toString() => message;
 }
 
+/// MEGA rejected the saved session itself. Network failures are not included.
+bool isDefinitiveAuthRejection(Object error) {
+  if (error is! MegaException) {
+    return false;
+  }
+  const codes = {-8, -11, -15, -16};
+  return codes.contains(error.code);
+}
+
 class MegaTwoFactorRequired extends MegaException {
   MegaTwoFactorRequired()
     : super('Two-factor authentication is required.', code: -26);

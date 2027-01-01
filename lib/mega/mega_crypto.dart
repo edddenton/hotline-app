@@ -290,6 +290,28 @@ Map<String, dynamic>? unpackAttributes(Uint8List decrypted) {
   return null;
 }
 
+/// Pack an AES key, CTR nonce and meta MAC back into a 32-byte MEGA file key.
+Uint8List packFileKey(Uint8List aesKey, Uint8List nonce, Uint8List metaMac) {
+  if (aesKey.length != 16 || nonce.length != 8 || metaMac.length != 8) {
+    throw ArgumentError('MEGA file key parts have the wrong length');
+  }
+  final raw = Uint8List(32);
+  raw.setRange(16, 24, nonce);
+  raw.setRange(24, 32, metaMac);
+  for (var i = 0; i < 16; i++) {
+    raw[i] = aesKey[i] ^ raw[i + 16];
+  }
+  return raw;
+}
+
+Uint8List encryptAttributes(Map<String, Object?> attributes, Uint8List nodeAesKey) {
+  final payload = utf8.encode('MEGA${jsonEncode(attributes)}');
+  final paddedLength = payload.length + ((16 - payload.length % 16) % 16);
+  final padded = Uint8List(paddedLength);
+  padded.setRange(0, payload.length, payload);
+  return aesCbcEncrypt(nodeAesKey, padded);
+}
+
 Uint8List decryptAttributes(Uint8List encrypted, Uint8List nodeAesKey) {
   final paddedLength = encrypted.length + ((16 - encrypted.length % 16) % 16);
   final padded = Uint8List(paddedLength);

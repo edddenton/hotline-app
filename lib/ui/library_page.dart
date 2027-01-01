@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../library/issue_matcher.dart';
 import '../library/library_service.dart';
+import '../likes/likes_controller.dart';
+import '../splash/splash_store.dart';
 import '../mega/mega_models.dart';
 import '../updates/update_checker.dart';
 import 'diagnostics.dart';
@@ -14,11 +18,15 @@ class LibraryPage extends StatefulWidget {
     super.key,
     required this.library,
     required this.updateChecker,
+    required this.likes,
+    required this.splash,
     required this.onSignOut,
   });
 
   final LibraryService library;
   final UpdateChecker updateChecker;
+  final LikesController likes;
+  final SplashStore splash;
   final Future<void> Function() onSignOut;
 
   @override
@@ -32,6 +40,7 @@ class _LibraryPageState extends State<LibraryPage> {
   MagazineIssue? _opening;
   double? _progress;
   AppRelease? _availableUpdate;
+  Timer? _offlineRetry;
 
   @override
   void initState() {
@@ -54,6 +63,9 @@ class _LibraryPageState extends State<LibraryPage> {
         _snapshot = snapshot;
         _loading = false;
       });
+      _scheduleOfflineRetry();
+      unawaited(_followSplash(snapshot));
+      return;
     } on MegaException catch (error) {
       if (!mounted) {
         return;
@@ -144,7 +156,14 @@ class _LibraryPageState extends State<LibraryPage> {
       });
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => ReaderPage(title: issue.title, file: file),
+          builder: (_) => ReaderPage(
+            title: issue.title,
+            file: file,
+            year: issue.year,
+            issueName: issue.baseName,
+            likes: widget.likes,
+            splash: widget.splash,
+          ),
         ),
       );
       if (!mounted) {
@@ -172,6 +191,51 @@ class _LibraryPageState extends State<LibraryPage> {
     }
   }
 
+  Future<void> _followSplash(LibrarySnapshot snapshot) async {
+    try {
+      final state = await widget.splash.loadLocal();
+      final pointer = state.pointer;
+      if (pointer == null || state.image != null) {
+        return;
+      }
+      for (final issue in snapshot.issues) {
+        if (issue.year == pointer.year && issue.baseName == pointer.issue) {
+          final file = await widget.library.openIssue(issue);
+          await widget.splash.cacheFromIssue(pointer, file);
+          return;
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _scheduleOfflineRetry() {
+    _offlineRetry?.cancel();
+    if (_snapshot?.offline != true) {
+      return;
+    }
+    _offlineRetry = Timer(const Duration(seconds: 10), () async {
+      if (!mounted || _snapshot?.offline != true) {
+        return;
+      }
+      try {
+        final snapshot = await widget.library.load(refresh: true);
+        if (!mounted) {
+          return;
+        }
+        setState(() => _snapshot = snapshot);
+      } catch (_) {}
+      if (mounted && _snapshot?.offline == true) {
+        _scheduleOfflineRetry();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _offlineRetry?.cancel();
+    super.dispose();
+  }
+
   Future<void> _refreshCachedState() async {
     try {
       final snapshot = await widget.library.load();
@@ -189,6 +253,7 @@ class _LibraryPageState extends State<LibraryPage> {
           library: widget.library,
           onSignOut: widget.onSignOut,
           onCheckForUpdates: () => _checkForUpdates(manual: true),
+          onClearSplash: widget.splash.clearSplash,
         ),
       ),
     );

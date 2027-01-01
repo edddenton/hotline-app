@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -7,7 +8,10 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart';
 
+import '../likes/likes_controller.dart';
+import '../likes/likes_file.dart';
 import '../reader/original_image.dart';
+import '../splash/splash_store.dart';
 import 'image_viewer_page.dart';
 
 class ReaderPage extends StatefulWidget {
@@ -15,10 +19,18 @@ class ReaderPage extends StatefulWidget {
     super.key,
     required this.title,
     required this.file,
+    required this.year,
+    required this.issueName,
+    required this.likes,
+    required this.splash,
   });
 
   final String title;
   final File file;
+  final String year;
+  final String issueName;
+  final LikesController likes;
+  final SplashStore splash;
 
   @override
   State<ReaderPage> createState() => _ReaderPageState();
@@ -32,6 +44,7 @@ class _ReaderPageState extends State<ReaderPage> {
   String? _error;
   bool _ready = false;
   bool _openingOriginal = false;
+  LikesFile? _likes;
 
   String get _issueUrl => Uri.file(widget.file.path).toString();
 
@@ -51,7 +64,7 @@ class _ReaderPageState extends State<ReaderPage> {
         await controller.addScriptToExecuteOnDocumentCreated(
           hotlineOriginalImageBridge,
         );
-        _windowsMessages = controller.webMessage.listen(_onBridgeMessage);
+        _windowsMessages = controller.webMessage.listen(_onHostMessage);
         _windowsUrls = controller.url.listen(_onPossibleImageNavigation);
         _windowsController = controller;
         await controller.loadUrl(_issueUrl);
@@ -74,6 +87,10 @@ class _ReaderPageState extends State<ReaderPage> {
       await controller.addJavaScriptChannel(
         'HotlineOriginal',
         onMessageReceived: (message) => _onBridgeMessage(message.message),
+      );
+      await controller.addJavaScriptChannel(
+        'HotlineLikes',
+        onMessageReceived: (message) => _onLikesMessage(message.message),
       );
       await controller.setNavigationDelegate(
         NavigationDelegate(
@@ -138,6 +155,101 @@ class _ReaderPageState extends State<ReaderPage> {
       }
     }
     _onBridgeMessage(url);
+  }
+
+  void _onHostMessage(Object? message) {
+    if (_looksLikeLikesMessage(message)) {
+      _onLikesMessage(message);
+      return;
+    }
+    _onBridgeMessage(message);
+  }
+
+  bool _looksLikeLikesMessage(Object? message) {
+    if (message is Map && message['type'] is String) {
+      return true;
+    }
+    if (message is String && message.contains('"type"')) {
+      return true;
+    }
+    return false;
+  }
+
+  void _onLikesMessage(Object? message) {
+    unawaited(_handleLikesMessage(message));
+  }
+
+  Future<void> _handleLikesMessage(Object? message) async {
+    Object? decoded = message;
+    if (message is String) {
+      try {
+        decoded = jsonDecode(message);
+      } catch (_) {
+        return;
+      }
+    }
+    if (decoded is! Map) {
+      return;
+    }
+    final type = decoded['type'];
+    final shown = <String>[];
+    final rawShown = decoded['shown'];
+    if (rawShown is List) {
+      for (final item in rawShown) {
+        if (item is String) {
+          shown.add(item);
+        }
+      }
+    }
+    if (type == 'ready') {
+      final likes = await widget.likes.load(
+        year: widget.year,
+        issue: widget.issueName,
+        shown: shown,
+      );
+      _likes = likes;
+      await _applyLikes(likes);
+      return;
+    }
+    if (type == 'like' && decoded['id'] is String) {
+      final current = _likes ??
+          await widget.likes.load(
+            year: widget.year,
+            issue: widget.issueName,
+            shown: shown,
+          );
+      final updated = await widget.likes.setLiked(
+        current: current,
+        photoId: decoded['id'] as String,
+        liked: decoded['liked'] == true,
+        ts: (decoded['ts'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      );
+      _likes = updated;
+      await _applyLikes(updated);
+      return;
+    }
+    if (type == 'splash' && decoded['id'] is String) {
+      try {
+        await widget.splash.setSplash(
+          year: widget.year,
+          issue: widget.issueName,
+          photoId: decoded['id'] as String,
+          issueFile: widget.file,
+        );
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _applyLikes(LikesFile likes) async {
+    final payload = jsonEncode(
+      likes.likes.map((key, value) => MapEntry(key, value.toJson())),
+    );
+    final script = 'window.hotlineApplyLikes && window.hotlineApplyLikes($payload)';
+    if (Platform.isWindows) {
+      await _windowsController?.executeScript(script);
+    } else {
+      await _androidController?.runJavaScript(script);
+    }
   }
 
   void _onBridgeMessage(Object? message) {

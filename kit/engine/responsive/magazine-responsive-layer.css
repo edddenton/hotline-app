@@ -1,0 +1,259 @@
+  /* =====================================================================
+     MAGAZINE RESPONSIVE LAYER  v1  ·  screen only
+     Paste as the LAST block inside <style>, after @layer edition { … }
+     and after the PRINT / PDF GEOMETRY block. Do not edit per issue;
+     retune with the custom properties below or a named class.
+
+     Tuned for the Hotline magazine design (.hl-cover.m-stage, .interior with .intro /
+     .box > .frame / .hoard, .pg-foot) plus generic m-* helper classes.
+     Unused selectors for other magazine layouts are kept as-is so the layer stays a drop-in.
+
+     Desktop  1000px+  : the real page, centred, scaled fluidly (root size).
+     Tablet   600–999  : pages reflow; photo + copy side by side (2 cols),
+                         galleries 2-up.
+     Phone    ≤599     : one column, photos 100% wide, ≥16px body copy.
+     Print/PDF never sees any of this.
+     ===================================================================== */
+  @media screen {
+    :root {
+      --m-flow-root: 20px;   /* root size in flow mode: 9.6pt copy -> 16px */
+      --m-sheet-max: 48rem;  /* widest a reflowed page gets */
+      --m-pad: 1.1rem;       /* side padding of reflowed copy */
+      --m-gap: 1rem;
+      --m-shadow: 0 0.4rem 1.6rem rgba(0, 0, 0, 0.55);
+    }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    .page picture { display: contents; }
+    .page a { overflow-wrap: anywhere; }
+
+    /* ---------------- DESKTOP: the printed page, fluid ---------------- */
+    @media (min-width: 1000px) {
+      /* 51rem x 66rem = 8.5in x 11in at 16px; grows to ~19px root */
+      html { font-size: clamp(16px, calc((100vw - 96px) / 51), 19px); }
+      .page {
+        width: 51rem;
+        height: 66rem;
+        overflow: hidden;
+        margin: 2rem auto;
+        box-shadow: var(--m-shadow);
+      }
+    }
+
+    /* ---------------- FLOW MODE: tablet + phone ---------------- */
+    @media (max-width: 999px) {
+      html { font-size: var(--m-flow-root); }
+      body { padding: 0; }
+      .page {
+        width: 100%;
+        max-width: var(--m-sheet-max);
+        height: auto;
+        overflow: hidden;
+        margin: 0 auto 1rem;
+        padding-bottom: 2.6rem;              /* room for the folio */
+      }
+      .page img { max-width: 100%; }
+      .m-hide-flow { display: none; }
+
+      /* Absolute print blocks become normal flow */
+      :is(.m-flow,
+          .contents-hero, .toc, .letter, .on-the-cover,
+          .numbers-inner, .numbers-ornament,
+          .back-top, .sources, .back-bottom,
+          .intro, .page-closer, .box, .cap) {
+        position: relative;
+        inset: auto;
+        width: auto;
+        height: auto;
+        max-width: none;
+        transform: none;
+      }
+
+      /* Photo + copy pages */
+      :is(.m-photo-panel, .peach-copy .inset, .echo .photo, .petra .photo) {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        height: auto;
+        aspect-ratio: var(--m-photo-ratio, 4 / 5);
+      }
+      :is(.m-photo-panel, .peach-copy .inset, .echo .photo, .petra .photo) img {
+        width: 100%; height: 100%; display: block; object-fit: cover;
+      }
+      :is(.m-copy, .peach-copy .copy, .echo .copy, .petra .copy) {
+        position: relative;
+        inset: auto;
+        width: auto;
+        height: auto;
+        padding: 1.4rem var(--m-pad) 0.6rem;
+      }
+      .petra .photo { --m-photo-ratio: 85 / 67.2; }   /* same crop as print */
+
+      /* Stage pages: full-bleed art with overlays stacked in one grid cell.
+         Row 1 = top bar, row 2 = art + overlays, rows 3+ = moved-below copy. */
+      :is(.m-stage, .cover, .peach-hero, .vinne) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+      }
+      :is(.m-stage, .cover, .peach-hero, .vinne) > *,
+      :is(.m-stage, .cover, .peach-hero, .vinne) > picture > * { grid-column: 1; }
+      :is(.m-art, .cover-scene, .cover-hero, .peach-hero .bleed-photo, .vinne .bleed-photo) {
+        grid-row: 2;
+        position: relative;
+        inset: auto;
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: var(--m-art-ratio, 17 / 22);   /* the printed page shape */
+        object-fit: cover;
+      }
+      :is(.m-over,
+          .cover-scrim-top, .cover-scrim-bot, .masthead, .sample-pill,
+          .cover-shade-top, .cover-shade-bottom,
+          .peach-hero .bottom-band, .vinne-scrim-top, .vinne-top) {
+        grid-row: 2;
+        position: relative;
+        inset: auto;
+        width: auto;
+        align-self: start;
+        transform: none;
+      }
+      :is(.m-end, .cover-scrim-bot, .cover-shade-bottom, .peach-hero .bottom-band) { align-self: end; }
+      :is(.m-bar, .cover-kicker) { grid-row: 1; position: relative; inset: auto; }
+      :is(.m-below, .cover-pack .cover-lines, .cover-pack > .price-corner, .vinne-panel) {
+        grid-row: 3;
+        position: relative;
+        inset: auto;
+        width: auto;
+        height: auto;
+        margin: 0;
+      }
+      :is(.m-below, .cover-pack .cover-lines) ~ :is(.m-below, .price-corner) { grid-row: 4; }
+      :is(.cover-scrim-top, .cover-shade-top, .vinne-scrim-top) { height: 38%; }
+      :is(.cover-scrim-bot, .cover-shade-bottom) { height: 32%; }
+      :is(.m-stage, .cover, .peach-hero) { padding-bottom: 0; }
+
+      /* In-page grids: 2 columns on tablet, 1 on phones (below) */
+      :is(.m-cols, .petra-cols, .num-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--m-gap); }
+      :is(.m-grid, .contents) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: var(--m-gap);
+        align-items: start;
+      }
+      :is(.m-span, .contents-rule-top, .contents-hero, .on-the-cover) { grid-column: 1 / -1; }
+
+      /* Display type, scaled to the screen */
+      .m-title, .peach-copy h2, .peach-hero .bottom-band h2 { font-size: clamp(2.6rem, 13vw, 5rem); }
+      .echo h2, .vinne-panel h2, .petra h2, .numbers h1, .contents-hero h1 { font-size: clamp(2rem, 8.5vw, 3.2rem); }
+      .crown-seal .n, .num-card .big { font-size: clamp(2.4rem, 11vw, 3.6rem); }
+      .num-card .big.sm { font-size: clamp(2rem, 9vw, 3rem); }
+
+      /* ===== Booster Pack components ===== */
+      .cover-pack { background: #000; }
+      .cover-kicker { padding: 0.55rem var(--m-pad) 0.5rem; }
+      .sample-pill { justify-self: end; margin: 0.6rem; z-index: 6; }
+      /* Cover type keeps its print proportions to the art (print px / 8.16 = vw) */
+      .cover-pack .masthead { padding: min(5.4vw, 2.6rem) 0.4rem 0; }
+      .masthead-over { font-size: max(0.55rem, min(2.4vw, 1.2rem)); }
+      .masthead-main { font-size: min(9.45vw, 4.6rem); }
+      .masthead-pack { font-size: min(6.85vw, 3.4rem); }
+      .masthead-subtitle { font-size: max(0.75rem, min(3.8vw, 1.9rem)); margin-top: 0.4vw; }
+      .cover-pack .cover-lines {
+        padding: 1.1rem var(--m-pad) 0.4rem 1rem;
+        margin: 0.8rem var(--m-pad) 0;
+        background: rgba(10, 4, 6, 0.6);
+      }
+      .cover-pack > .price-corner { justify-self: center; margin: 1rem auto 1.4rem; }
+      .contents-rule-top { height: 0.6rem; }
+      .contents-hero { padding: 1.2rem var(--m-pad) 1.1rem; overflow: hidden; }
+      .contents-hero .ghost { font-size: clamp(4rem, 22vw, 7rem); }
+      .toc { padding: 1.2rem var(--m-pad) 0; }
+      .letter { margin: 1.2rem var(--m-pad) 0; }
+      .on-the-cover { margin: 1.4rem var(--m-pad) 0; grid-template-columns: 6rem minmax(0, 1fr); }
+      .on-the-cover img { width: 6rem; height: 7.5rem; }
+      .peach-hero { background: #000; }
+      .peach-hero .bottom-band { padding: 6rem var(--m-pad) 2.4rem; }
+      .peach-copy .copy > *, .echo .copy > * { max-width: 34rem; }
+      .see-wrap, .echo .see-wrap, .echo .crown-note { margin-top: 1rem; }
+      .vinne-top { padding: 0.9rem var(--m-pad) 0; }
+      .vinne-panel { padding: 1.4rem var(--m-pad) 0.6rem; background: #163447; }
+      .numbers-inner { padding: 1.6rem var(--m-pad) 0; }
+      .numbers .intro { max-width: none; }
+      .num-card { min-height: 0; }
+      .numbers-note { font-size: 1rem; }
+      .numbers-ornament { margin-top: 1.4rem; }
+      .back-top { padding: 1.6rem var(--m-pad) 1.2rem; }
+      .sources { padding: 1.4rem var(--m-pad) 0; }
+      .src a { font-size: 0.8rem; }
+      .back-bottom { margin-top: 1rem; padding: 1rem var(--m-pad) 0.6rem; grid-template-columns: minmax(0, 1fr) auto; }
+
+      /* ===== Photo-magazine components (cover, intro, photo boxes, links page) ===== */
+      .cover .cover-hero { object-position: var(--obj-pos, 50% 50%); }
+      .cover:not(.cover-pack) .masthead { padding: min(3.7vw, 1.8rem) var(--m-pad) 0; z-index: 5; }
+      .masthead-kicker { font-size: max(0.55rem, min(1.4vw, 0.7rem)); }
+      .masthead h1 { font-size: min(4.9vw, 2.4rem); }
+      .masthead h1 .word-main { font-size: min(9.8vw, 4.8rem); }
+      .masthead-rule, .masthead-rule::after { width: min(39vw, 19.2rem); }
+      .masthead-rule::after { width: 100%; }
+      .masthead-sub { margin-left: 0; }
+      .from-line { font-size: max(0.7rem, min(1.9vw, 0.95rem)); }
+      .issue-line { font-size: max(0.55rem, min(1.3vw, 0.66rem)); }
+      .cover:not(.cover-pack) > .cover-lines {
+        grid-row: 2; align-self: end; position: relative; inset: auto;
+        max-width: none; padding: 0 var(--m-pad) 2.6rem; z-index: 5;
+      }
+      .cover:not(.cover-pack) > .cover-lines li { font-size: min(3.6vw, 1.9rem); }
+      .interior:has(.intro) { padding: 3.2rem var(--m-pad) 3.6rem; }
+      .intro-bg-gem { width: min(80%, 26rem); height: auto; aspect-ratio: 1; }
+      .intro { padding: 0; }
+      .intro-name { font-size: clamp(2rem, 10vw, 3.8rem); overflow-wrap: anywhere; }
+      .intro-rule { width: min(60%, 15.6rem); }
+      .interior:has(.box) { padding: var(--m-pad) var(--m-pad) 2.6rem; }
+      .box + .box { margin-top: var(--m-gap); }
+      .frame { position: relative; inset: auto; height: auto; }
+      .frame img { height: auto; }
+      .cap { padding: 0.4rem 0 0; font-size: 1rem; }
+      .page-closer { padding: 1.4rem 0 0; }
+      .hoard { padding: 2rem var(--m-pad) 1rem; }
+      .hoard h2 { font-size: clamp(1.8rem, 8vw, 2.6rem); }
+      .hoard li { flex-wrap: wrap; row-gap: 0.15rem; }
+      .hoard li a { flex: 1 1 0; min-width: 0; }
+      .hoard li .nums { white-space: normal; flex: 1 0 100%; padding-left: 1.4rem; }
+    }
+
+    /* ---------------- TABLET: 2 columns ---------------- */
+    @media (min-width: 600px) and (max-width: 999px) {
+      :is(.m-split, .peach-copy, .echo) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      :is(.m-split, .peach-copy, .echo) > :is(.m-photo-panel, .inset, .photo) { aspect-ratio: auto; height: 100%; min-height: 30rem; }
+      :is(.m-split, .peach-copy, .echo) { padding-bottom: 0; }
+      :is(.m-split, .peach-copy) :is(.m-title, h2) { font-size: min(8vw, 4rem); }
+      :is(.m-split, .peach-copy, .echo) > :is(.m-copy, .copy) { padding-bottom: 3rem; }
+      :is(.m-poster, .vinne) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 0; }
+      :is(.m-poster, .vinne) > :is(.m-below, .vinne-panel) { grid-column: 2; grid-row: 1 / span 2; align-self: center; padding-bottom: 3rem; }
+      :is(.m-poster, .vinne) > :is(.m-art, .bleed-photo) { --m-art-ratio: 2 / 3; }
+      /* Photo galleries: photo pages 2-up, everything else full width */
+      body:has(> .page.interior .box) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--m-gap);
+        padding: var(--m-gap);
+        align-items: start;
+      }
+      body:has(> .page.interior .box) > .page { margin: 0; max-width: none; }
+      body:has(> .page.interior .box) > .page:not(:has(.box)) { grid-column: 1 / -1; }
+    }
+
+    /* ---------------- PHONE: 1 column ---------------- */
+    @media (max-width: 599px) {
+      :is(.m-cols, .m-grid, .petra-cols, .num-grid, .contents) { grid-template-columns: minmax(0, 1fr); }
+      .back-bottom { grid-template-columns: minmax(0, 1fr); }
+      .back-bottom .price-corner { justify-self: center; }
+      .stat-row { flex-wrap: wrap; gap: 0.5rem 1.4rem; }
+      /* Cover lines leave the photo and sit below it */
+      .cover:not(.cover-pack) > .cover-lines { grid-row: 3; align-self: start; padding: 1.3rem var(--m-pad) 2.4rem; }
+      .cover:not(.cover-pack) > .cover-lines li { font-size: 1.15rem; }
+      .page { margin-bottom: 0.75rem; }
+      .sample-pill { font-size: 0.45rem; letter-spacing: 0.14em; padding: 0.15rem 0.4rem 0.1rem; margin: 0.3rem; }
+    }
+  }

@@ -63,15 +63,21 @@ flutter analyze
 flutter test
 ```
 
-Unit tests cover cover/issue matching, year and issue sorting, cache lookup, eviction, version comparison, and MEGA crypto helpers against known vectors. They do not sign in to MEGA.
+Unit tests cover cover/issue matching, year and issue sorting, cache lookup, eviction, version comparison, offline session restore, likes merging, upload path limits, and MEGA crypto helpers against known vectors. They do not sign in to MEGA.
+
+Issue publishing is documented in `docs/publishing.md`. Build with:
+
+```bash
+python3 kit/make_issue.py --photos /path/to/photos --out /path/to/out --config issue.yaml --single-file
+```
 
 ## Release builds
 
 GitHub Actions builds only when a tag matching `v*` is pushed:
 
 ```bash
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 The workflow runs analyze/tests, builds the Android APK on Ubuntu and a Windows zip on `windows-latest`, then attaches both files to the GitHub Release for that tag. The Android job requires the release signing secrets listed above.

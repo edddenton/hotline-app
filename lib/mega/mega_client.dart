@@ -78,7 +78,10 @@ class MegaClient {
 
   Future<void> discardSession() => _discardSession();
 
-  /// Restores a saved session. Any failure discards it so launch can return to login.
+  /// Restores a saved session.
+  ///
+  /// A definitive MEGA auth rejection clears the session. Network failures keep
+  /// it so the cached library can open offline.
   Future<bool> resumeSession() async {
     final saved = await _sessionStore.read();
     if (saved == null || !saved.isCurrent) {
@@ -90,11 +93,19 @@ class MegaClient {
     try {
       _sid = saved.sid;
       _masterKey = megaBase64Decode(saved.masterKey);
-      await refreshNodes();
-      return true;
     } catch (_) {
       await _discardSession();
       return false;
+    }
+    try {
+      await refreshNodes();
+      return true;
+    } catch (error) {
+      if (isDefinitiveAuthRejection(error)) {
+        await _discardSession();
+        return false;
+      }
+      return true;
     }
   }
 
@@ -663,6 +674,157 @@ class MegaClient {
           code: code,
           step: step,
         );
+    }
+  }
+
+  /// Creates folders only under `/Hotline/likes` and `/Hotline/app`.
+  Future<MegaNode> ensureWritableFolder(String path) async {
+    _ensureLoggedIn();
+    _assertWritableFolder(path);
+    final existing = resolvePath(path);
+    if (existing != null) {
+      if (!existing.isFolder) {
+        throw MegaException('MEGA path $path is not a folder.');
+      }
+      return existing;
+    }
+    final segments = path.split('/').where((part) => part.isNotEmpty).toList();
+    var currentPath = '';
+    MegaNode? parent;
+    for (final segment in segments) {
+      currentPath = '$currentPath/$segment';
+      final found = resolvePath(currentPath);
+      if (found != null) {
+        parent = found;
+        continue;
+      }
+      if (parent == null) {
+        throw MegaException('MEGA folder $currentPath cannot be created.');
+      }
+      _assertWritableFolder(currentPath);
+      parent = await _createFolder(parent, segment);
+    }
+    return parent!;
+  }
+
+  /// Uploads a new file. Existing files with the same name are left in place.
+  /// Only `/Hotline/likes/<year>/<name>.likes.json` and `/Hotline/app/settings.json`
+  /// may be written.
+  Future<void> uploadTextFile({
+    required String folderPath,
+    required String name,
+    required String contents,
+  }) async {
+    _ensureLoggedIn();
+    final target = '$folderPath/$name';
+    _assertWritableFile(target);
+    final folder = await ensureWritableFolder(folderPath);
+    final plain = Uint8List.fromList(utf8.encode(contents));
+    final aesKey = randomBytes(16);
+    final nonce = randomBytes(8);
+    final mac = MegaMac(aesKey, nonce);
+    final encrypted = ctrCrypt(aesKey, nonce, plain);
+    mac.update(plain);
+    final fileKey = packFileKey(aesKey, nonce, mac.finish());
+
+    final uploadInfo = await _api({'a': 'u', 's': encrypted.length}, step: 'upload');
+    if (uploadInfo is! Map || uploadInfo['p'] is! String) {
+      throw MegaException('MEGA did not return an upload URL.', step: 'upload');
+    }
+    final request = await _http.postUrl(Uri.parse(uploadInfo['p'] as String));
+    request.headers.set(HttpHeaders.userAgentHeader, userAgent);
+    request.contentLength = encrypted.length;
+    request.add(encrypted);
+    final response = await request.close();
+    final completion = (await utf8.decodeStream(response)).trim();
+    if (response.statusCode != 200 || completion.isEmpty || completion.startsWith('-')) {
+      throw MegaException('MEGA upload failed.', step: 'upload');
+    }
+
+    final masterKey = _masterKey!;
+    final attrs = encryptAttributes({'n': name}, aesKey);
+    final put = await _api({
+      'a': 'p',
+      't': folder.handle,
+      'n': [
+        {
+          'h': completion,
+          't': 0,
+          'a': megaBase64Encode(attrs),
+          'k': megaBase64Encode(aesEcbEncrypt(masterKey, fileKey)),
+        },
+      ],
+    }, step: 'upload');
+    if (put is! Map) {
+      throw MegaException('MEGA did not store the uploaded file.', step: 'upload');
+    }
+    await refreshNodes();
+  }
+
+  Future<String> downloadTextFile(MegaNode node) async {
+    final temp = File(
+      '${Directory.systemTemp.path}/hotline-${node.handle}-${DateTime.now().microsecondsSinceEpoch}.txt',
+    );
+    try {
+      await downloadToFile(node: node, destination: temp);
+      return await temp.readAsString();
+    } finally {
+      if (await temp.exists()) {
+        await temp.delete();
+      }
+    }
+  }
+
+  Future<MegaNode> _createFolder(MegaNode parent, String name) async {
+    final folderKey = randomBytes(16);
+    final attrs = encryptAttributes({'n': name}, folderKey);
+    final created = await _api({
+      'a': 'p',
+      't': parent.handle,
+      'n': [
+        {
+          'h': 'xxxxxxxx',
+          't': 1,
+          'a': megaBase64Encode(attrs),
+          'k': megaBase64Encode(aesEcbEncrypt(_masterKey!, folderKey)),
+        },
+      ],
+    }, step: 'create folder');
+    if (created is! Map) {
+      throw MegaException('MEGA did not create the folder.', step: 'create folder');
+    }
+    await refreshNodes();
+    final folder = resolvePath('${_pathOf(parent)}/$name');
+    if (folder == null) {
+      throw MegaException('MEGA folder $name was not found after it was created.');
+    }
+    return folder;
+  }
+
+  String _pathOf(MegaNode node) {
+    final names = <String>[];
+    MegaNode? current = node;
+    while (current != null && current.kind != MegaNodeKind.root) {
+      names.add(current.name);
+      final parentHandle = current.parentHandle;
+      current = parentHandle == null ? null : nodeByHandle(parentHandle);
+    }
+    return '/${names.reversed.join('/')}';
+  }
+
+  void _assertWritableFolder(String path) {
+    final ok = path == '/Hotline/likes' ||
+        path == '/Hotline/app' ||
+        RegExp(r'^/Hotline/likes/[^/]+$').hasMatch(path);
+    if (!ok) {
+      throw MegaException('Hotline will not create $path.');
+    }
+  }
+
+  void _assertWritableFile(String path) {
+    final likes = RegExp(r'^/Hotline/likes/[^/]+/[^/]+\.likes\.json$');
+    if (path != '/Hotline/app/settings.json' && !likes.hasMatch(path)) {
+      throw MegaException('Hotline will not write $path.');
     }
   }
 
