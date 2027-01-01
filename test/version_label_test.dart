@@ -16,7 +16,7 @@ void main() {
       ),
       isTrue,
     );
-    expect(HotlineVersion.label, 'v0.4.4 (build 15)');
+    expect(HotlineVersion.label, 'v0.4.5 (build 16)');
   });
 
   testWidgets('login screen shows the app version and build', (tester) async {
@@ -29,7 +29,7 @@ void main() {
       ),
     );
 
-    expect(find.text('v0.4.4 (build 15)'), findsOneWidget);
+    expect(find.text('v0.4.5 (build 16)'), findsOneWidget);
   });
 
   testWidgets('login screen can show a restore note and the version', (
@@ -50,6 +50,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Sign in'), findsOneWidget);
-    expect(find.text('v0.4.4 (build 15)'), findsOneWidget);
+    expect(find.text('v0.4.5 (build 16)'), findsOneWidget);
   });
 }
