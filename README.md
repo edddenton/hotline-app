@@ -76,8 +76,8 @@ python3 kit/make_issue.py --photos /path/to/photos --out /path/to/out --config i
 GitHub Actions builds only when a tag matching `v*` is pushed:
 
 ```bash
-git tag v0.5.7
-git push origin v0.5.7
+git tag v0.5.8
+git push origin v0.5.8
 ```
 
 The workflow runs analyze/tests, builds the Android APK on Ubuntu and a Windows zip on `windows-latest`, then attaches both files to the GitHub Release for that tag. The Android job requires the release signing secrets listed above.

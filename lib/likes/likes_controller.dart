@@ -16,6 +16,8 @@ class LikesController {
   final Directory directory;
 
   Future<void> _chain = Future<void>.value();
+  Timer? _uploadTimer;
+  final _pendingUploads = <String, LikesFile>{};
 
   File _localFile(String year, String issue) =>
       File('${directory.path}/$year/$issue.likes.json');
@@ -83,43 +85,76 @@ class LikesController {
     required String photoId,
     required bool liked,
     required int ts,
-  }) {
-    return _serialized(() async {
-      final next = LikesFile(
-        issue: current.issue,
-        year: current.year,
-        shown: current.shown,
-        likes: {
-          ...current.likes,
-          photoId: PhotoLike(liked: liked, ts: ts),
-        },
-      );
-      await _writeLocal(next);
-      if (!client.isLoggedIn) {
-        return next;
-      }
-      try {
-        final remote = await _readRemote(next.year, next.issue);
-        if (!remote.complete) {
-          debugPrint(
-            'Hotline likes: saved $photoId locally; MEGA copies were not all readable.',
+  }) async {
+    final next = LikesFile(
+      issue: current.issue,
+      year: current.year,
+      shown: current.shown,
+      likes: {
+        ...current.likes,
+        photoId: PhotoLike(liked: liked, ts: ts),
+      },
+    );
+    await _writeLocal(next);
+    if (client.isLoggedIn) {
+      _pendingUploads['${next.year}/${next.issue}'] = next;
+      _uploadTimer?.cancel();
+      _uploadTimer = Timer(const Duration(seconds: 2), () {
+        unawaited(flushPendingUploads());
+      });
+    }
+    return next;
+  }
+
+  /// Uploads likes that were saved locally and not yet written to MEGA.
+  Future<void> flushPendingUploads() async {
+    _uploadTimer?.cancel();
+    _uploadTimer = null;
+    final pending = Map<String, LikesFile>.from(_pendingUploads);
+    if (pending.isEmpty || !client.isLoggedIn) {
+      return;
+    }
+    await client.holdWakeLock();
+    try {
+      for (final likes in pending.values) {
+        try {
+          await _serialized(() => _syncLiked(likes));
+          _pendingUploads.remove('${likes.year}/${likes.issue}');
+        } catch (error) {
+          debugPrint('Hotline likes: could not sync ${likes.issue}: $error');
+          client.diagnostics.add(
+            'likes save failed issue=${likes.issue} error=${redactMegaSecrets(error.toString())}',
           );
-          return next;
         }
-        final merged = remote.merged == null
-            ? next
-            : mergeLikes(remote.merged!, next);
-        await _writeLocal(merged);
-        await _uploadIfNeeded(merged, remote, force: true);
-        return merged;
-      } catch (error) {
-        debugPrint('Hotline likes: could not sync $photoId: $error');
-        client.diagnostics.add(
-          'likes save failed id=$photoId error=${redactMegaSecrets(error.toString())}',
-        );
-        return next;
       }
-    });
+    } finally {
+      await client.releaseWakeLock();
+    }
+  }
+
+  Future<void> _syncLiked(LikesFile next) async {
+    final remote = await _readRemote(next.year, next.issue);
+    if (!remote.complete) {
+      debugPrint(
+        'Hotline likes: saved ${next.issue} locally; MEGA copies were not all readable.',
+      );
+      throw StateError('MEGA likes copies were not all readable.');
+    }
+    final local = await _readLocal(next.year, next.issue) ?? next;
+    final merged = remote.merged == null
+        ? local
+        : mergeLikes(remote.merged!, local);
+    await _writeLocal(merged);
+    final newest = remote.newest;
+    if (remote.copies == 1 &&
+        newest != null &&
+        _sameLikes(merged, newest)) {
+      client.diagnostics.add(
+        'likes save skip upload issue=${next.issue} newest matches',
+      );
+      return;
+    }
+    await _upload(merged);
   }
 
   /// Collapses every duplicate likes file on MEGA into one unioned copy.
@@ -173,12 +208,10 @@ class LikesController {
         ? remote.merged!
         : mergeLikes(local, remote.merged!);
     await _writeLocal(merged);
-    if (remote.copies == 1 && _sameLikes(merged, remote.merged!)) {
-      return false;
-    }
     final folder = '/Hotline/likes/$year';
     final name = '$issue.likes.json';
-    if (remote.newestMatchesMerged && _sameLikes(merged, remote.merged!)) {
+    final newest = remote.newest;
+    if (newest != null && _sameLikes(merged, newest)) {
       client.diagnostics.add('likes heal skip upload issue=$issue newest matches');
       if (remote.copies > 1) {
         await client.confirmAndDedupe(folderPath: folder, name: name);
@@ -292,6 +325,7 @@ class LikesController {
       newestMatchesMerged: merged != null &&
           newestParsed != null &&
           _sameLikes(newestParsed, merged),
+      newest: newestParsed,
     );
   }
 
@@ -300,10 +334,14 @@ class LikesController {
     _RemoteLikes remote, {
     bool force = false,
   }) async {
+    final newest = remote.newest ?? remote.merged;
     if (!force &&
         remote.copies == 1 &&
-        remote.merged != null &&
-        _sameLikes(likes, remote.merged!)) {
+        newest != null &&
+        _sameLikes(likes, newest)) {
+      return;
+    }
+    if (newest != null && _sameLikes(likes, newest) && remote.copies == 1) {
       return;
     }
     await _upload(likes);
@@ -341,6 +379,7 @@ class _RemoteLikes {
     this.merged,
     this.alreadyStored = false,
     this.newestMatchesMerged = false,
+    this.newest,
   });
 
   final int copies;
@@ -349,6 +388,7 @@ class _RemoteLikes {
   final LikesFile? merged;
   final bool alreadyStored;
   final bool newestMatchesMerged;
+  final LikesFile? newest;
 }
 
 Map<String, dynamic>? jsonMap(Object? decoded) {
