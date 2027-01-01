@@ -22,14 +22,28 @@ class MagazineIssue {
     required this.year,
     required this.sortDate,
     this.cover,
+    this.meta,
   });
 
   final String baseName;
   final String title;
   final RemoteFile issue;
   final RemoteFile? cover;
+  final RemoteFile? meta;
   final String year;
   final DateTime sortDate;
+
+  MagazineIssue copyWith({String? title, DateTime? sortDate}) {
+    return MagazineIssue(
+      baseName: baseName,
+      title: title ?? this.title,
+      issue: issue,
+      cover: cover,
+      meta: meta,
+      year: year,
+      sortDate: sortDate ?? this.sortDate,
+    );
+  }
 }
 
 /// Pair `Name.html` with `Name.cover.jpg` by shared base name.
@@ -39,6 +53,7 @@ List<MagazineIssue> matchIssues(
 }) {
   final issues = <String, RemoteFile>{};
   final covers = <String, RemoteFile>{};
+  final metas = <String, RemoteFile>{};
 
   for (final file in files) {
     final lower = file.name.toLowerCase();
@@ -48,6 +63,9 @@ List<MagazineIssue> matchIssues(
     } else if (lower.endsWith('.cover.jpg')) {
       final base = file.name.substring(0, file.name.length - '.cover.jpg'.length);
       covers[base] = file;
+    } else if (lower.endsWith('.meta.json')) {
+      final base = file.name.substring(0, file.name.length - '.meta.json'.length);
+      metas[base] = file;
     }
   }
 
@@ -59,6 +77,7 @@ List<MagazineIssue> matchIssues(
       title: entry.key,
       issue: entry.value,
       cover: covers[entry.key],
+      meta: metas[entry.key],
       year: year,
       sortDate: issueSortDate(name: entry.key, fileDate: fileDate),
     );

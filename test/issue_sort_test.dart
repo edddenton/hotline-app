@@ -58,6 +58,26 @@ void main() {
     expect(issues.map((issue) => issue.year).toList(), ['2027', '2026']);
   });
 
+  test('prefers the sidecar date over the filename and the MEGA upload time', () {
+    final metaDate = dateFromIssueMeta({'date': '2026-12-20'});
+    expect(
+      issueSortDate(
+        name: '2027-03-04 Named date',
+        fileDate: DateTime.utc(2027, 1, 2),
+        metaDate: metaDate,
+      ),
+      DateTime(2026, 12, 20),
+    );
+    expect(dateFromIssueMeta({'date': 'not-a-date'}), isNull);
+    expect(
+      issueSortDate(
+        name: 'No date',
+        fileDate: DateTime.utc(2027, 1, 2),
+      ),
+      DateTime.utc(2027, 1, 2),
+    );
+  });
+
   test('reads ISO and compact dates from issue names', () {
     expect(dateFromIssueName('2027-03-04 Set'), DateTime(2027, 3, 4));
     expect(dateFromIssueName('20270304 Set'), DateTime(2027, 3, 4));

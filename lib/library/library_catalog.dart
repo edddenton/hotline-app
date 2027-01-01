@@ -21,6 +21,7 @@ class LibraryCatalog {
               'sortDate': issue.sortDate.toIso8601String(),
               'issue': _fileJson(issue.issue),
               if (issue.cover != null) 'cover': _fileJson(issue.cover!),
+              if (issue.meta != null) 'meta': _fileJson(issue.meta!),
             },
           )
           .toList(),
@@ -61,6 +62,7 @@ class LibraryCatalog {
                 DateTime.fromMillisecondsSinceEpoch(0),
             issue: issue,
             cover: _fileFrom(raw['cover']),
+            meta: _fileFrom(raw['meta']),
           ),
         );
       }

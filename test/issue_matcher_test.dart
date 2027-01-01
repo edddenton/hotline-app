@@ -32,4 +32,13 @@ void main() {
     expect(issues, hasLength(1));
     expect(issues.single.cover?.handle, 'cover1');
   });
+
+  test('pairs an issue with its meta sidecar by shared base name', () {
+    final issues = matchIssues(const [
+      RemoteFile(handle: 'issue1', name: 'Night Set.html', size: 10),
+      RemoteFile(handle: 'meta1', name: 'Night Set.meta.json', size: 1),
+    ]);
+
+    expect(issues.single.meta?.handle, 'meta1');
+  });
 }

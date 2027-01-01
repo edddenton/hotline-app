@@ -27,8 +27,34 @@ DateTime? dateFromIssueName(String name) {
   return null;
 }
 
-DateTime issueSortDate({required String name, required DateTime fileDate}) {
-  return dateFromIssueName(name) ?? fileDate;
+DateTime issueSortDate({
+  required String name,
+  required DateTime fileDate,
+  DateTime? metaDate,
+}) {
+  return metaDate ?? dateFromIssueName(name) ?? fileDate;
+}
+
+/// Issue date from a `<base>.meta.json` sidecar. Returns null when the date is missing or invalid.
+DateTime? dateFromIssueMeta(Map<String, dynamic> meta) {
+  final raw = meta['date'];
+  if (raw is! String) {
+    return null;
+  }
+  final match = RegExp(r'^(20\d{2})-(\d{2})-(\d{2})$').firstMatch(raw.trim());
+  if (match == null) {
+    return null;
+  }
+  return _date(match.group(1)!, match.group(2)!, match.group(3)!);
+}
+
+String? titleFromIssueMeta(Map<String, dynamic> meta) {
+  final raw = meta['title'];
+  if (raw is! String) {
+    return null;
+  }
+  final title = raw.trim();
+  return title.isEmpty ? null : title;
 }
 
 DateTime? _date(String year, String month, String day) {
