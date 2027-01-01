@@ -44,6 +44,15 @@ dynamic unwrapMegaCsResponse(dynamic decoded) {
   return payload;
 }
 
+/// A put-nodes reply is success unless MEGA returned a negative error code.
+/// With `v=3` the unwrapped success is often `[]` or `0`, not `{f:[node]}`.
+bool putNodesSucceeded(dynamic payload) {
+  if (payload is int) {
+    return payload >= 0;
+  }
+  return payload is List || payload is Map;
+}
+
 /// Builds the MEGA login command.
 ///
 /// Official clients send a random 16-byte `sek` with `us`. Version 2 accounts
@@ -867,14 +876,6 @@ class MegaClient {
       );
       rethrow;
     }
-    await refreshNodes(force: true);
-    final moved = nodeByHandle(node.handle);
-    if (moved != null && moved.parentHandle != rubbish.handle) {
-      throw MegaException(
-        'MEGA did not move ${node.name} to the Rubbish Bin.',
-        step: 'rubbish',
-      );
-    }
     diagnostics.add('rubbish moved ${node.name} handle=${node.handle}');
   }
 
@@ -904,8 +905,12 @@ class MegaClient {
     required String folderPath,
     required String name,
     String? keepHandle,
+    bool refresh = true,
+    bool verify = true,
   }) async {
-    await refreshNodes(force: true);
+    if (refresh) {
+      await refreshNodes(force: true);
+    }
     final copies = await filesNamed(folderPath, name);
     diagnostics.add('dedupe $name copies=${copies.length}');
     if (copies.length < 2) {
@@ -939,6 +944,15 @@ class MegaClient {
         );
       }
     }
+    if (!verify) {
+      if (failures.isNotEmpty) {
+        throw MegaException(
+          'MEGA could not move every extra copy of $name. ${failures.join('; ')}',
+          step: 'rubbish',
+        );
+      }
+      return;
+    }
     await refreshNodes(force: true);
     final left = await filesNamed(folderPath, name);
     if (left.length != 1 || failures.isNotEmpty) {
@@ -957,11 +971,15 @@ class MegaClient {
     required String folderPath,
     required String name,
     required String contents,
+    bool dedupe = true,
   }) async {
     _ensureLoggedIn();
     final target = '$folderPath/$name';
     _assertWritableFile(target);
     final folder = await ensureWritableFolder(folderPath);
+    final beforeHandles = (await filesNamed(folderPath, name))
+        .map((node) => node.handle)
+        .toSet();
     final plain = Uint8List.fromList(utf8.encode(contents));
     final aesKey = randomBytes(16);
     final nonce = randomBytes(8);
@@ -1003,38 +1021,66 @@ class MegaClient {
         },
       ],
     }, step: 'upload');
-    if (put is! Map && put != 0) {
+    if (!putNodesSucceeded(put)) {
       throw MegaException(
         'MEGA did not store the uploaded file.',
         step: 'upload',
       );
     }
-    String? keepHandle;
-    if (put is Map) {
-      final stored = put['f'];
-      if (stored is List && stored.isNotEmpty && stored.first is Map) {
-        final handle = (stored.first as Map)['h'];
-        if (handle is String && handle.isNotEmpty) {
-          keepHandle = handle;
-        }
+    diagnostics.add(
+      'upload put accepted result=${put is int ? put : put is List ? 'list${put.length}' : 'map'}',
+    );
+    if (dedupe) {
+      try {
+        await confirmAndDedupe(
+          folderPath: folderPath,
+          name: name,
+          beforeHandles: beforeHandles,
+        );
+      } catch (error) {
+        diagnostics.add('upload dedupe failed $name error=$error');
       }
     }
-    diagnostics.add(
-      'upload put accepted result=${put is int ? put : 'map'} keep=${keepHandle ?? 'none'}',
-    );
-    await refreshNodes(force: true);
-    final storedCopies = await filesNamed(folderPath, name);
-    diagnostics.add('upload stored $name copies=${storedCopies.length}');
-    if (storedCopies.isEmpty) {
-      throw MegaException(
-        'MEGA upload finished but $name was not in the folder.',
-        step: 'upload',
-      );
+  }
+
+  /// Fresh tree, then keep the newest same-name file and rubbish the rest.
+  /// A missing new node is logged. It does not fail the save.
+  Future<void> confirmAndDedupe({
+    required String folderPath,
+    required String name,
+    Set<String>? beforeHandles,
+    bool refresh = true,
+    bool verify = true,
+  }) async {
+    if (refresh) {
+      await refreshNodes(force: true);
     }
+    final copies = await filesNamed(folderPath, name);
+    final added = beforeHandles == null
+        ? copies
+        : copies.where((node) => !beforeHandles.contains(node.handle)).toList();
+    diagnostics.add(
+      'upload confirm $name copies=${copies.length} added=${added.length}',
+    );
+    if (added.isEmpty) {
+      diagnostics.add('upload confirm $name did not see a new handle');
+    }
+    if (copies.length < 2) {
+      return;
+    }
+    final keep = added.isNotEmpty
+        ? (added.toList()..sort(
+                (left, right) => right.createdAt.compareTo(left.createdAt),
+              ))
+              .first
+              .handle
+        : null;
     await dedupeNamedFiles(
       folderPath: folderPath,
       name: name,
-      keepHandle: keepHandle,
+      keepHandle: keep,
+      refresh: false,
+      verify: verify,
     );
   }
 
@@ -1067,7 +1113,7 @@ class MegaClient {
         },
       ],
     }, step: 'create folder');
-    if (created is! Map && created != 0) {
+    if (!putNodesSucceeded(created)) {
       throw MegaException(
         'MEGA did not create the folder.',
         step: 'create folder',

@@ -126,6 +126,7 @@ class LikesController {
     if (root == null || !root.isFolder) {
       return;
     }
+    final uploaded = <({String folder, String name, Set<String> before})>[];
     for (final yearNode in await client.listFolder('/Hotline/likes')) {
       if (!yearNode.isFolder || yearNode.name.isEmpty) {
         continue;
@@ -141,33 +142,75 @@ class LikesController {
       for (final name in names) {
         final issue = name.substring(0, name.length - '.likes.json'.length);
         try {
-          await _healIssue(yearNode.name, issue);
+          final folder = '/Hotline/likes/${yearNode.name}';
+          final before = (await client.filesNamed(folder, name))
+              .map((node) => node.handle)
+              .toSet();
+          if (await _healIssue(yearNode.name, issue)) {
+            uploaded.add((folder: folder, name: name, before: before));
+          }
         } catch (error) {
           debugPrint('Hotline likes heal failed for $issue: $error');
           client.diagnostics.add('likes heal failed issue=$issue error=$error');
         }
       }
     }
+    if (uploaded.isEmpty) {
+      return;
+    }
+    await client.refreshNodes(force: true);
+    for (final entry in uploaded) {
+      try {
+        await client.confirmAndDedupe(
+          folderPath: entry.folder,
+          name: entry.name,
+          beforeHandles: entry.before,
+          refresh: false,
+          verify: false,
+        );
+      } catch (error) {
+        debugPrint('Hotline likes dedupe failed for ${entry.name}: $error');
+        client.diagnostics.add(
+          'likes dedupe failed name=${entry.name} error=$error',
+        );
+      }
+    }
+    await client.refreshNodes(force: true);
+    for (final entry in uploaded) {
+      final left = await client.filesNamed(entry.folder, entry.name);
+      client.diagnostics.add(
+        'likes dedupe ${entry.name} copies=${left.length}',
+      );
+    }
   }
 
-  Future<void> _healIssue(String year, String issue) async {
-    final remote = await _readRemote(year, issue);
+  Future<bool> _healIssue(String year, String issue) async {
+    final remote = await _readRemote(year, issue, force: false);
     if (!remote.complete || remote.merged == null) {
       if (remote.copies > 0) {
         throw StateError(
           'Could not read every MEGA copy of $issue.likes.json.',
         );
       }
-      return;
+      return false;
     }
     final local = await _readLocal(year, issue);
     final merged = local == null
         ? remote.merged!
         : mergeLikes(local, remote.merged!);
     await _writeLocal(merged);
-    if (remote.copies != 1 || !_sameLikes(merged, remote.merged!)) {
-      await _upload(merged);
+    if (remote.copies == 1 && _sameLikes(merged, remote.merged!)) {
+      return false;
     }
+    if (!remote.alreadyStored || !_sameLikes(merged, remote.merged!)) {
+      await client.uploadTextFile(
+        folderPath: '/Hotline/likes/$year',
+        name: '$issue.likes.json',
+        contents: jsonEncode(merged.toJson()),
+        dedupe: false,
+      );
+    }
+    return remote.copies != 1;
   }
 
   Future<LikesFile?> _readLocal(String year, String issue) async {
@@ -195,8 +238,12 @@ class LikesController {
     await file.writeAsString(jsonEncode(likes.toJson()), flush: true);
   }
 
-  Future<_RemoteLikes> _readRemote(String year, String issue) async {
-    await client.refreshNodes(force: true);
+  Future<_RemoteLikes> _readRemote(
+    String year,
+    String issue, {
+    bool force = true,
+  }) async {
+    await client.refreshNodes(force: force);
     final folder = client.resolvePath('/Hotline/likes/$year');
     if (folder == null) {
       return const _RemoteLikes(copies: 0, unread: 0, complete: true);
@@ -204,6 +251,7 @@ class LikesController {
     final name = '$issue.likes.json';
     final copies = await client.filesNamed('/Hotline/likes/$year', name);
     LikesFile? merged;
+    final parsedCopies = <LikesFile>[];
     var unread = 0;
     for (final node in copies) {
       try {
@@ -217,6 +265,7 @@ class LikesController {
           continue;
         }
         final parsed = LikesFile.fromJson(map);
+        parsedCopies.add(parsed);
         merged = merged == null ? parsed : mergeLikes(merged, parsed);
       } catch (error) {
         unread++;
@@ -233,6 +282,8 @@ class LikesController {
       unread: unread,
       complete: unread == 0,
       merged: merged,
+      alreadyStored: merged != null &&
+          parsedCopies.any((copy) => _sameLikes(copy, merged!)),
     );
   }
 
@@ -280,12 +331,14 @@ class _RemoteLikes {
     required this.unread,
     required this.complete,
     this.merged,
+    this.alreadyStored = false,
   });
 
   final int copies;
   final int unread;
   final bool complete;
   final LikesFile? merged;
+  final bool alreadyStored;
 }
 
 Map<String, dynamic>? jsonMap(Object? decoded) {

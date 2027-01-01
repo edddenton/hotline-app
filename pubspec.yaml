@@ -1,7 +1,7 @@
 name: hotline
 description: Private personal photo-magazine viewer for MEGA-hosted Hotline issues.
 publish_to: 'none'
-version: 0.5.4+21
+version: 0.5.5+22
 
 environment:
   sdk: ^3.14.4

@@ -209,6 +209,23 @@ void main() {
     expect(settings?['splash'], isA<Map>());
   });
 
+  test('the owner empty-list put reply still dedupes the older copies', () async {
+    const name = 'Biawhite - Morning Photo Shoot.likes.json';
+    mega.addLikesCopy(year: '2027', name: name, likes: const {});
+    mega.addLikesCopy(year: '2027', name: name, likes: const {});
+    mega.putReturnsEmptyList = true;
+    await client.refreshNodes(force: true);
+
+    await client.uploadTextFile(
+      folderPath: '/Hotline/likes/2027',
+      name: name,
+      contents: '{"issue":"Biawhite - Morning Photo Shoot","year":"2027","shown":[],"likes":{}}',
+    );
+
+    expect(await client.filesNamed('/Hotline/likes/2027', name), hasLength(1));
+    expect(mega.rubbishNames().where((item) => item == name), hasLength(2));
+  });
+
   test('a put-nodes success code still dedupes the older copies', () async {
     const name = 'Issue.likes.json';
     mega.addLikesCopy(year: '2027', name: name, likes: const {});
@@ -224,6 +241,45 @@ void main() {
 
     expect(await client.filesNamed('/Hotline/likes/2027', name), hasLength(1));
     expect(mega.rubbishNames(), contains(name));
+  });
+
+  test('heal fetches the tree once after the uploads, not once per issue', () async {
+    for (final issue in const ['One', 'Two', 'Three', 'Four']) {
+      mega.addLikesCopy(year: '2027', name: '$issue.likes.json', likes: const {});
+      mega.addLikesCopy(year: '2027', name: '$issue.likes.json', likes: const {});
+    }
+    mega.putReturnsEmptyList = true;
+    var fetches = 0;
+    final store = MemorySessionStore();
+    await store.write(
+      MegaSession(
+        sid: 'session',
+        masterKey: megaBase64Encode(mega.masterKey),
+      ),
+    );
+    final counting = MegaClient(
+      sessionStore: store,
+      apiCall: (command) async {
+        if (command['a'] == 'f') {
+          fetches++;
+        }
+        return mega.handle(command);
+      },
+    );
+    expect(await counting.resumeSession(), isTrue);
+    fetches = 0;
+    final likes = LikesController(
+      client: counting,
+      directory: Directory('${temp.path}/likes'),
+    );
+    await likes.healDuplicates();
+    expect(fetches, lessThanOrEqualTo(3));
+    for (final issue in const ['One', 'Two', 'Three', 'Four']) {
+      expect(
+        await counting.filesNamed('/Hotline/likes/2027', '$issue.likes.json'),
+        hasLength(1),
+      );
+    }
   });
 
   test('a second node refresh reuses the cached tree', () async {
@@ -284,6 +340,7 @@ class FakeMega {
   var failMoves = false;
   var corruptDownloads = false;
   var putReturnsSuccessCode = false;
+  var putReturnsEmptyList = false;
   var uploadCount = 0;
   var _next = 1;
   HttpServer? _server;
@@ -379,6 +436,9 @@ class FakeMega {
           );
           nodes.add(node);
           created.add({'h': node.handle});
+        }
+        if (putReturnsEmptyList) {
+          return <Object>[];
         }
         if (putReturnsSuccessCode) {
           return 0;
