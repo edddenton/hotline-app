@@ -10,7 +10,7 @@ This lists the messages the app can show, how to use Diagnostics, the bugs alrea
 
 Copy the log before signing out or clearing the cache. Those actions remove local state that may explain the failure.
 
-The log starts with the app version, for example `Hotline v1.1.1 (build 30)`, then `MEGA API diagnostics`. After a heart tap, a working 1.1.1 log also contains `tray request` and `tray open`. `tags.json missing, using built-in defaults` means MEGA has no tag file yet, which is normal. If it says `No API calls recorded yet.`, the app has not talked to MEGA since launch.
+The log starts with the app version, for example `Hotline v1.1.2 (build 31)`, then `MEGA API diagnostics`. After **Tags** is pressed, a working 1.1.2 log contains `tray open`. A chip tap then contains `tray save` and `tags saved`. `tags.json missing, using built-in defaults` means MEGA has no tag file yet, which is normal. If it says `No API calls recorded yet.`, the app has not talked to MEGA since launch.
 
 ## User-facing messages
 

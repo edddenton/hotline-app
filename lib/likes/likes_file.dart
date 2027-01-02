@@ -154,14 +154,47 @@ class LikesFile {
         }
       }
     }
-    return LikesFile(
+    final file = LikesFile(
       issue: json['issue']?.toString() ?? '',
       year: json['year']?.toString() ?? '',
       shown: shown,
       likes: likes,
       callback: json['callback'] == true,
     );
+    return healLikes(file);
   }
+}
+
+/// A photo with a positive tag was explicitly marked. If the like bit was lost,
+/// treat the photo as liked rather than dropping those tags.
+LikesFile healLikes(LikesFile file) {
+  var changed = false;
+  final likes = <String, PhotoLike>{};
+  file.likes.forEach((id, like) {
+    final healed = healPhotoLike(like);
+    if (healed.liked != like.liked) {
+      changed = true;
+    }
+    likes[id] = healed;
+  });
+  if (!changed) {
+    return file;
+  }
+  return LikesFile(
+    issue: file.issue,
+    year: file.year,
+    shown: file.shown,
+    likes: likes,
+    callback: file.callback,
+  );
+}
+
+PhotoLike healPhotoLike(PhotoLike like) {
+  final tagged = like.tags.values.any((tag) => tag.on);
+  if (like.liked || !tagged) {
+    return like;
+  }
+  return like.copyWith(liked: true);
 }
 
 /// Union of likes. For the same photo, the newer timestamp wins, including an unlike.
@@ -184,12 +217,30 @@ LikesFile mergeLikes(LikesFile left, LikesFile right) {
 
 PhotoLike _mergePhoto(PhotoLike left, PhotoLike right) {
   final newer = right.ts >= left.ts ? right : left;
-  return PhotoLike(
-    liked: newer.liked,
-    ts: newer.ts,
-    tags: _mergeChoices(left.tags, right.tags),
-    negatives: _mergeChoices(left.negatives, right.negatives),
+  var tags = _mergeChoices(left.tags, right.tags);
+  if (!newer.liked) {
+    tags = _clearChoices(tags, newer.ts);
+  }
+  return healPhotoLike(
+    PhotoLike(
+      liked: newer.liked,
+      ts: newer.ts,
+      tags: tags,
+      negatives: _mergeChoices(left.negatives, right.negatives),
+    ),
   );
+}
+
+Map<String, TagChoice> _clearChoices(Map<String, TagChoice> tags, int ts) {
+  return tags.map((id, choice) {
+    if (choice.ts > ts) {
+      return MapEntry(id, choice);
+    }
+    return MapEntry(
+      id,
+      TagChoice(on: false, ts: ts, details: _clearChoices(choice.details, ts)),
+    );
+  });
 }
 
 Map<String, TagChoice> _mergeChoices(

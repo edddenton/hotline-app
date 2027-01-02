@@ -83,13 +83,15 @@ Do not edit likes files by hand. Bots that curate issues may read them, but must
 
 ## Tags
 
-A plain like is still one tap on the heart. After you like a photo, a slim tray slides up from the bottom with optional tags: Pose, Face, Expression, Body, Feet, Angle, Setting, and Outfit. Tap a tag to pick it. Body and Feet open a smaller row of details. Tap the tag again to clear it.
+A plain like is still one tap on the heart. The heart only likes or unlikes. It does not open the tag tray.
 
-**Not quite** switches the tray to reasons a photo did not work. A long-press on the heart opens that negative tray without liking the photo, so a skipped photo can still get a reason.
+In the enlarged photo view, **Tags** sits next to the heart. Press it to open the tray, and press it again to close the tray. The tray stays open while you swipe through photos, and the chips change to the photo on screen. Closing the enlarged view also closes the tray.
 
-The tray hides when you swipe to the next photo, or after a few seconds with no taps. A tagged photo shows a small count beside its heart. Tap the count to open the tray again. Unliking a photo removes its positive tags and keeps any negative tags.
+The tray offers Pose, Face, Expression, Body, Feet, Angle, Setting, and Outfit. Tap a tag to pick it. Body and Feet open a smaller row of details. Tap the tag again to clear it. Picking a positive tag on a photo you have not liked also likes that photo.
 
-On a PC, `T` opens the positive tray and `N` opens the negative tray while a photo is enlarged.
+**Not quite** switches the tray to reasons a photo did not work. Negative tags do not change the like. Unliking a photo removes its positive tags and keeps any negative tags. The Tags button shows a count when the current photo has tags.
+
+On a PC, `T` opens or closes the tray while a photo is enlarged.
 
 Tag names and the longer explanations live in `/Hotline/app/tags.json` on MEGA. If that file is missing, the app uses its built-in list. You can upload an edited `tags.json` to change a label or an explainer without updating the app. Keep each `id` the same, or old tags will no longer match.
 
@@ -125,7 +127,7 @@ The picture is a preview of the Settings screen. The real screen uses the same l
 - **Clear splash** removes the splash picture.
 - **Sign out** clears the saved session and the local cache.
 
-The version and build number are shown in Settings and on the login screen. The current release line is `v1.1.1 (build 30)` until the next release.
+The version and build number are shown in Settings and on the login screen. The current release line is `v1.1.2 (build 31)` until the next release.
 
 ## Offline
 

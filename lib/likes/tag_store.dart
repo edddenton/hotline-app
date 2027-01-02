@@ -11,6 +11,7 @@ class TagStore {
 
   final MegaClient client;
   final Directory directory;
+  bool _catalogLogged = false;
 
   File get _tagsFile => File('${directory.path}/tags.json');
   File get _profileFile => File('${directory.path}/taste-profile.json');
@@ -25,25 +26,33 @@ class TagStore {
           final catalog = TagCatalog.parse(text);
           await _tagsFile.parent.create(recursive: true);
           await _tagsFile.writeAsString(text, flush: true);
-          client.diagnostics.add('tags.json loaded copies=${copies.length} tags=${catalog.tags.length}');
+          _logCatalog('tags.json loaded copies=${copies.length} tags=${catalog.tags.length}');
           return catalog;
         }
-        client.diagnostics.add('tags.json missing, using built-in defaults');
+        _logCatalog('tags.json missing, using built-in defaults');
       } catch (error) {
-        client.diagnostics.add('tags.json read failed, using fallback');
+        _logCatalog('tags.json read failed, using fallback');
       }
     }
     if (await _tagsFile.exists()) {
       try {
         final catalog = TagCatalog.parse(await _tagsFile.readAsString());
-        client.diagnostics.add('tags.json local fallback tags=${catalog.tags.length}');
+        _logCatalog('tags.json local fallback tags=${catalog.tags.length}');
         return catalog;
       } catch (_) {
-        client.diagnostics.add('tags.json local copy unreadable, using built-in defaults');
+        _logCatalog('tags.json local copy unreadable, using built-in defaults');
       }
     }
-    client.diagnostics.add('tags.json using built-in defaults');
+    _logCatalog('tags.json using built-in defaults');
     return defaultTagCatalog;
+  }
+
+  void _logCatalog(String line) {
+    if (_catalogLogged) {
+      return;
+    }
+    _catalogLogged = true;
+    client.diagnostics.add(line);
   }
 
   Future<TasteProfile?> loadLocalProfile() async {
