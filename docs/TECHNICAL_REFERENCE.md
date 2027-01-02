@@ -94,17 +94,17 @@ The library label uses `title` unless it is missing, empty, or exactly `Hotline`
 
 ### Likes `<base>.likes.json`
 
-See [PUBLISHING_GUIDE.md](PUBLISHING_GUIDE.md). Merge rule: union of `shown`; for each photo ID, the greater `ts` wins, including an unlike. Tags and negative tags merge the same way, each choice by its own timestamp.
+The full schema, merge rules, and behavior are in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md). Merge rule: union of `shown`; for each photo ID, the greater like `ts` wins, including an unlike. Each tag, negative tag, and detail merges by its own timestamp. An unlike clears positive tags that are not newer than the unlike, and keeps negative tags. If a positive tag is still on, the photo is treated as liked.
 
 A 1.0 likes file has only `liked` and `ts`. Hotline 1.1 loads that file and treats missing tags as empty. A 1.1 file adds optional `tags`, `negatives`, and `callback`. A 1.0 app ignores those extra fields. If a 1.0 app later rewrites the same likes file, it can drop the tags, because 1.0 writes only `liked` and `ts`.
 
 ### Tag definitions `/Hotline/app/tags.json`
 
-Optional. If the file is missing, the app uses the built-in defaults in `lib/likes/tag_catalog.dart`. The owner may edit labels and explainers. Each tag has `id`, `label`, `polarity` (`positive` or `negative`), `kind` (`taste` or `quality`), `explainer`, and optional `details`. `callbackMultiplier` defaults to 2.
+Optional. If the file is missing, unreadable, or has an empty tag list, the app uses the built-in defaults in `lib/likes/tag_catalog.dart`. A present file replaces that whole list. The owner may edit labels and explainers. Each tag has `id`, `label`, `polarity` (`positive` or `negative`), `kind` (`taste` or `quality`), `explainer`, and optional `details`. `callbackMultiplier` defaults to 2. Keep every `id` stable. The full catalog is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
 
 ### Taste profile
 
-The app rebuilds `/Hotline/app/taste-profile.json` and `/Hotline/app/taste-profile.md` after startup sync, without blocking the splash, and again from Settings. These files are derived. Do not edit them.
+The app rebuilds `/Hotline/app/taste-profile.json` and `/Hotline/app/taste-profile.md` after startup sync, without blocking the splash, and again from Settings. The startup rebuild includes the splash photo bonus. The Settings rebuild uses the likes copies already on the device and does not pass the splash photo. These files are derived. Do not edit them. The formula is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
 
 ### Settings `/Hotline/app/settings.json`
 
