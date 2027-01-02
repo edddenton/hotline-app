@@ -214,6 +214,7 @@ class LibraryService {
               metaDate: dateFromIssueMeta(meta),
             ),
             lastCall: meta['lastCall'] == true,
+            blindPick: meta['blindPick']?.toString() ?? '',
           ),
         );
       } catch (_) {

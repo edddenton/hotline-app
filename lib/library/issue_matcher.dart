@@ -24,6 +24,7 @@ class MagazineIssue {
     this.cover,
     this.meta,
     this.lastCall = false,
+    this.blindPick = '',
   });
 
   final String baseName;
@@ -34,8 +35,14 @@ class MagazineIssue {
   final String year;
   final DateTime sortDate;
   final bool lastCall;
+  final String blindPick;
 
-  MagazineIssue copyWith({String? title, DateTime? sortDate, bool? lastCall}) {
+  MagazineIssue copyWith({
+    String? title,
+    DateTime? sortDate,
+    bool? lastCall,
+    String? blindPick,
+  }) {
     return MagazineIssue(
       baseName: baseName,
       title: title ?? this.title,
@@ -45,6 +52,7 @@ class MagazineIssue {
       year: year,
       sortDate: sortDate ?? this.sortDate,
       lastCall: lastCall ?? this.lastCall,
+      blindPick: blindPick ?? this.blindPick,
     );
   }
 }

@@ -399,5 +399,6 @@ String _script(String template, String marker) {
   return template
       .substring(start, end + '</script>'.length)
       .replaceAll("{{ 'true' if issue.callback else 'false' }}", 'false')
-      .replaceAll("{{ 'true' if issue.last_call else 'false' }}", 'false');
+      .replaceAll("{{ 'true' if issue.last_call else 'false' }}", 'false')
+      .replaceAll("{{ (issue.blind_pick or '') | tojson }}", '""');
 }

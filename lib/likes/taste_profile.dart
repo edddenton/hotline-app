@@ -11,6 +11,7 @@ class TasteProfile {
     required this.details,
     required this.models,
     required this.combos,
+    this.blindPicks = const {},
   });
 
   final int builtAt;
@@ -18,6 +19,7 @@ class TasteProfile {
   final Map<String, double> details;
   final Map<String, double> models;
   final List<Map<String, Object>> combos;
+  final Map<String, Object> blindPicks;
 
   Map<String, Object> toJson() => {
     'builtAt': builtAt,
@@ -25,6 +27,7 @@ class TasteProfile {
     'details': details,
     'models': models,
     'combos': combos,
+    'blindPicks': blindPicks,
   };
 
   String toMarkdown() {
@@ -61,6 +64,28 @@ class TasteProfile {
     for (final combo in combos) {
       buffer.writeln('- ${combo['tags']}: ${combo['count']}');
     }
+    buffer
+      ..writeln()
+      ..writeln('## Blind Picks');
+    final count = blindPicks['count'] ?? 0;
+    final average = blindPicks['average'];
+    if (count is num && count > 0 && average is num) {
+      buffer.writeln(
+        '- average: ${average.toStringAsFixed(2)} from $count picks',
+      );
+      final recent = blindPicks['recent'];
+      if (recent is List) {
+        for (final item in recent) {
+          if (item is Map) {
+            buffer.writeln(
+              '- ${item['issue']}: ${item['model']} ${item['rating']}',
+            );
+          }
+        }
+      }
+    } else {
+      buffer.writeln('- none yet');
+    }
     return buffer.toString();
   }
 }
@@ -93,13 +118,38 @@ TasteProfile buildTasteProfile({
   }
 
   final earlierIds = <String>{};
+  final weekdayIds = <String>{};
   for (final file in files) {
-    if (file.lastCall) {
+    if (!file.lastCall) {
+      earlierIds.addAll(file.shown);
+      earlierIds.addAll(file.likes.keys);
+    }
+    if (!file.lastCall && !file.callback) {
+      weekdayIds.addAll(file.shown);
+      weekdayIds.addAll(file.likes.keys);
+    }
+  }
+
+  final blindRows = <Map<String, Object>>[];
+  for (final file in files) {
+    final pick = file.blindPick;
+    if (pick == null) {
       continue;
     }
-    earlierIds.addAll(file.shown);
-    earlierIds.addAll(file.likes.keys);
+    blindRows.add({
+      'issue': file.issue,
+      'photoId': pick.photoId,
+      'model': modelOf(pick.photoId),
+      'rating': pick.rating,
+      'ts': pick.ts,
+    });
   }
+  blindRows.sort((a, b) => (b['ts'] as int).compareTo(a['ts'] as int));
+  final blindCount = blindRows.length;
+  final blindAverage = blindCount == 0
+      ? 0.0
+      : blindRows.fold<int>(0, (sum, row) => sum + (row['rating'] as int)) /
+            blindCount;
 
   for (final file in files) {
     // A Last Call is a best-of of earlier photos. It is not a Callback, so its
@@ -107,16 +157,60 @@ TasteProfile buildTasteProfile({
     final issueWeight = file.lastCall
         ? 1.0
         : (file.callback ? catalog.callbackMultiplier : 1.0);
-    bool skipRepeat(String photoId) =>
+    final countedPicks = file.callback && !file.lastCall
+        ? _latestPicks(file, catalog.callbackPickCap)
+        : null;
+    bool skipLastCallRepeat(String photoId) =>
         file.lastCall && earlierIds.contains(photoId);
+    bool callbackRepeat(String photoId) =>
+        file.callback && !file.lastCall && weekdayIds.contains(photoId);
+    bool countedLike(String photoId, PhotoLike? like) {
+      if (like == null || !like.liked) {
+        return false;
+      }
+      if (countedPicks != null && !countedPicks.contains(photoId)) {
+        return false;
+      }
+      return true;
+    }
     for (final photoId in file.shown) {
-      if (skipRepeat(photoId)) {
+      if (skipLastCallRepeat(photoId)) {
+        continue;
+      }
+      final like = file.likes[photoId];
+      final liked = countedLike(photoId, like);
+      if (callbackRepeat(photoId)) {
+        if (!liked || like == null) {
+          continue;
+        }
+        final bonus = (catalog.callbackMultiplier - 1) * decay(like.ts);
+        final model = modelOf(photoId);
+        modelLiked[model] = (modelLiked[model] ?? 0) + bonus;
+        final picked = <String>[];
+        like.tags.forEach((id, choice) {
+          if (!choice.on) {
+            return;
+          }
+          picked.add(id);
+          tagScores[id] = (tagScores[id] ?? 0) + bonus;
+          choice.details.forEach((detailId, detail) {
+            if (!detail.on) {
+              return;
+            }
+            final key = '$id/$detailId';
+            detailScores[key] = (detailScores[key] ?? 0) + bonus;
+          });
+        });
+        if (picked.length >= 2) {
+          picked.sort();
+          final key = picked.join(' + ');
+          comboCounts[key] = (comboCounts[key] ?? 0) + 1;
+        }
         continue;
       }
       final model = modelOf(photoId);
       modelShown[model] = (modelShown[model] ?? 0) + issueWeight;
-      final like = file.likes[photoId];
-      if (like == null || !like.liked) {
+      if (!liked || like == null) {
         modelLiked[model] = (modelLiked[model] ?? 0) - 0.15 * issueWeight;
         continue;
       }
@@ -148,7 +242,10 @@ TasteProfile buildTasteProfile({
       }
     }
     file.likes.forEach((photoId, like) {
-      if (skipRepeat(photoId)) {
+      if (skipLastCallRepeat(photoId)) {
+        return;
+      }
+      if (callbackRepeat(photoId) && !countedLike(photoId, like)) {
         return;
       }
       final model = modelOf(photoId);
@@ -190,7 +287,27 @@ TasteProfile buildTasteProfile({
       for (final combo in combos.take(12))
         {'tags': combo.key, 'count': combo.value},
     ],
+    blindPicks: {
+      'count': blindCount,
+      'average': blindAverage,
+      'recent': [
+        for (final row in blindRows.take(10))
+          {
+            'issue': row['issue']!,
+            'photoId': row['photoId']!,
+            'model': row['model']!,
+            'rating': row['rating']!,
+          },
+      ],
+    },
   );
+}
+
+Set<String> _latestPicks(LikesFile file, int cap) {
+  final liked = file.likes.entries.where((entry) => entry.value.liked).toList()
+    ..sort((a, b) => b.value.ts.compareTo(a.value.ts));
+  final limit = cap < 0 ? 0 : cap;
+  return liked.take(limit).map((entry) => entry.key).toSet();
 }
 
 String encodeTasteProfile(TasteProfile profile) =>

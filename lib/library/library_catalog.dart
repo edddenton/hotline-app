@@ -24,6 +24,7 @@ class LibraryCatalog {
               if (issue.cover != null) 'cover': _fileJson(issue.cover!),
               if (issue.meta != null) 'meta': _fileJson(issue.meta!),
               if (issue.lastCall) 'lastCall': true,
+              if (issue.blindPick.isNotEmpty) 'blindPick': issue.blindPick,
             },
           )
           .toList(),
@@ -69,6 +70,7 @@ class LibraryCatalog {
             cover: _fileFrom(raw['cover']),
             meta: _fileFrom(raw['meta']),
             lastCall: raw['lastCall'] == true,
+            blindPick: raw['blindPick'] as String? ?? '',
           ),
         );
       }

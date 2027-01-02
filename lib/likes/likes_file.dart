@@ -110,6 +110,40 @@ Map<String, TagChoice> _choices(Object? raw) {
   return out;
 }
 
+class BlindPickRating {
+  const BlindPickRating({
+    required this.photoId,
+    required this.rating,
+    required this.ts,
+  });
+
+  final String photoId;
+  final int rating;
+  final int ts;
+
+  Map<String, Object> toJson() => {
+    'photoId': photoId,
+    'rating': rating,
+    'ts': ts,
+  };
+
+  static BlindPickRating? tryParse(Object? raw) {
+    if (raw is! Map) {
+      return null;
+    }
+    final photoId = raw['photoId']?.toString() ?? '';
+    final rating = (raw['rating'] as num?)?.toInt() ?? 0;
+    if (photoId.isEmpty || rating < 1 || rating > 5) {
+      return null;
+    }
+    return BlindPickRating(
+      photoId: photoId,
+      rating: rating,
+      ts: (raw['ts'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 class LikesFile {
   LikesFile({
     required this.issue,
@@ -118,6 +152,7 @@ class LikesFile {
     required this.likes,
     this.callback = false,
     this.lastCall = false,
+    this.blindPick,
   });
 
   final String issue;
@@ -126,6 +161,9 @@ class LikesFile {
   final Map<String, PhotoLike> likes;
   final bool callback;
   final bool lastCall;
+  final BlindPickRating? blindPick;
+
+  int get likedCount => likes.values.where((like) => like.liked).length;
 
   Map<String, Object> toJson() => {
     'issue': issue,
@@ -133,6 +171,7 @@ class LikesFile {
     'shown': shown,
     if (callback) 'callback': true,
     if (lastCall) 'lastCall': true,
+    if (blindPick != null) 'blindPick': blindPick!.toJson(),
     'likes': likes.map((key, value) => MapEntry(key, value.toJson())),
   };
 
@@ -164,6 +203,7 @@ class LikesFile {
       likes: likes,
       callback: json['callback'] == true,
       lastCall: json['lastCall'] == true,
+      blindPick: BlindPickRating.tryParse(json['blindPick']),
     );
     return healLikes(file);
   }
@@ -191,6 +231,7 @@ LikesFile healLikes(LikesFile file) {
     likes: likes,
     callback: file.callback,
     lastCall: file.lastCall,
+    blindPick: file.blindPick,
   );
 }
 
@@ -218,7 +259,18 @@ LikesFile mergeLikes(LikesFile left, LikesFile right) {
     likes: likes,
     callback: left.callback || right.callback,
     lastCall: left.lastCall || right.lastCall,
+    blindPick: _newerBlindPick(left.blindPick, right.blindPick),
   );
+}
+
+BlindPickRating? _newerBlindPick(BlindPickRating? left, BlindPickRating? right) {
+  if (left == null) {
+    return right;
+  }
+  if (right == null) {
+    return left;
+  }
+  return right.ts >= left.ts ? right : left;
 }
 
 PhotoLike _mergePhoto(PhotoLike left, PhotoLike right) {

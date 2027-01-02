@@ -194,6 +194,7 @@ class _LibraryPageState extends State<LibraryPage> {
             splash: widget.splash,
             tags: widget.tags,
             lastCall: issue.lastCall,
+            blindPick: issue.blindPick,
           ),
         ),
       );

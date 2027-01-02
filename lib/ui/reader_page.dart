@@ -8,12 +8,15 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart';
 
+import '../likes/blind_pick.dart';
+import '../likes/callback_cap.dart';
 import '../likes/last_call.dart';
 import '../likes/likes_apply.dart';
 import '../likes/likes_controller.dart';
 import '../likes/likes_file.dart';
 import '../likes/likes_open.dart';
 import '../likes/tag_store.dart';
+import '../reader/blind_pick_card.dart';
 import '../reader/lightbox_layout.dart';
 import '../reader/original_image.dart';
 import '../reader/tag_tray.dart';
@@ -31,6 +34,7 @@ class ReaderPage extends StatefulWidget {
     required this.splash,
     required this.tags,
     this.lastCall = false,
+    this.blindPick = '',
   });
 
   final String title;
@@ -41,6 +45,7 @@ class ReaderPage extends StatefulWidget {
   final SplashStore splash;
   final TagStore tags;
   final bool lastCall;
+  final String blindPick;
 
   @override
   State<ReaderPage> createState() => _ReaderPageState();
@@ -105,7 +110,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
         await controller.setPopupWindowPolicy(WebviewPopupWindowPolicy.deny);
         await controller.setZoomControlEnabled(true);
         await controller.addScriptToExecuteOnDocumentCreated(
-          '$hotlineOriginalImageBridge\n$hotlineLightboxLayoutPatch\n$hotlineTagTrayScript',
+          '$hotlineOriginalImageBridge\n$hotlineLightboxLayoutPatch\n$hotlineTagTrayScript\n$hotlineBlindPickScript',
         );
         _windowsMessages = controller.webMessage.listen(_onHostMessage);
         _windowsUrls = controller.url.listen(_onPossibleImageNavigation);
@@ -142,11 +147,13 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
             controller.runJavaScript(hotlineOriginalImageBridge);
             controller.runJavaScript(hotlineLightboxLayoutPatch);
             controller.runJavaScript(hotlineTagTrayScript);
+            controller.runJavaScript(hotlineBlindPickScript);
           },
           onPageFinished: (_) {
             controller.runJavaScript(hotlineOriginalImageBridge);
             controller.runJavaScript(hotlineLightboxLayoutPatch);
             controller.runJavaScript(hotlineTagTrayScript);
+            controller.runJavaScript(hotlineBlindPickScript);
             unawaited(_pushTagCatalog());
             final likes = _likes;
             if (likes != null) {
@@ -289,6 +296,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
           )) {
         _likes = await widget.likes.noteLastCall(_likes ?? likes);
       }
+      await _pushBlindPick();
+      await _showCallbackNotice(_likes ?? likes);
       if (!widget.likes.client.isLoggedIn) {
         unawaited(_reloadLikesWhenSignedIn(shown));
       }
@@ -311,10 +320,17 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
             issue: widget.issueName,
             shown: shown,
           );
+      final photoId = decoded['id'] as String;
+      final tags = _choices(decoded['tags']);
+      if (await _callbackCapBlocks(current, photoId, tags)) {
+        await _applyLikes(current, shown: shown);
+        await _toast('Callback picks are capped at 4. Unlike one to swap.');
+        return;
+      }
       final updated = await widget.likes.setTags(
         current: current,
-        photoId: decoded['id'] as String,
-        tags: _choices(decoded['tags']),
+        photoId: photoId,
+        tags: tags,
         negatives: _choices(decoded['negatives']),
         ts:
             (decoded['ts'] as num?)?.toInt() ??
@@ -335,10 +351,39 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
             issue: widget.issueName,
             shown: shown,
           );
+      final photoId = decoded['id'] as String;
+      final liked = decoded['liked'] == true;
+      if (liked && await _callbackCapBlocks(current, photoId, const {})) {
+        await _applyLikes(current, shown: shown);
+        await _toast('Callback picks are capped at 4. Unlike one to swap.');
+        return;
+      }
       final updated = await widget.likes.setLiked(
         current: current,
-        photoId: decoded['id'] as String,
-        liked: decoded['liked'] == true,
+        photoId: photoId,
+        liked: liked,
+        ts:
+            (decoded['ts'] as num?)?.toInt() ??
+            DateTime.now().millisecondsSinceEpoch,
+      );
+      _likes = updated;
+      await _applyLikes(updated, shown: shown);
+      await _showCallbackNotice(updated);
+      return;
+    }
+    if (type == 'blindPick' && decoded['photoId'] is String) {
+      final rating = (decoded['rating'] as num?)?.toInt() ?? 0;
+      final current =
+          _likes ??
+          await widget.likes.load(
+            year: widget.year,
+            issue: widget.issueName,
+            shown: shown,
+          );
+      final updated = await widget.likes.setBlindPick(
+        current: current,
+        photoId: decoded['photoId'] as String,
+        rating: rating,
         ts:
             (decoded['ts'] as num?)?.toInt() ??
             DateTime.now().millisecondsSinceEpoch,
@@ -406,6 +451,79 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     return out;
   }
 
+  Future<bool> _callbackCapBlocks(
+    LikesFile current,
+    String photoId,
+    Map<String, TagChoice> tags,
+  ) async {
+    final callback = current.callback || await issueAllowsSplash(widget.file);
+    if (!callback) {
+      return false;
+    }
+    final catalog = await widget.tags.loadCatalog();
+    final marked = current.callback
+        ? current
+        : LikesFile(
+            issue: current.issue,
+            year: current.year,
+            shown: current.shown,
+            likes: current.likes,
+            callback: true,
+            lastCall: current.lastCall,
+            blindPick: current.blindPick,
+          );
+    return callbackCapBlocks(
+      file: marked,
+      photoId: photoId,
+      cap: catalog.callbackPickCap,
+      wouldLike: tags.isEmpty || tags.values.any((tag) => tag.on),
+    );
+  }
+
+  Future<void> _pushBlindPick() async {
+    final fromHtml = await issueBlindPickId(widget.file);
+    final id = (fromHtml != null && fromHtml.isNotEmpty)
+        ? fromHtml
+        : widget.blindPick;
+    if (id.isEmpty) {
+      return;
+    }
+    final rating = _likes?.blindPick?.rating ?? 0;
+    await _runJs(
+      'window.hotlineBlindPickId=${jsonEncode(id)};'
+      'window.hotlineApplyBlindPick&&window.hotlineApplyBlindPick($rating);',
+    );
+  }
+
+  Future<void> _showCallbackNotice(LikesFile likes) async {
+    final callback = likes.callback || await issueAllowsSplash(widget.file);
+    if (!callback) {
+      return;
+    }
+    final catalog = await widget.tags.loadCatalog();
+    final extra = likes.likedCount - catalog.callbackPickCap;
+    final text = extra > 0
+        ? '${likes.likedCount} picks: unlike $extra to get back to ${catalog.callbackPickCap}'
+        : '';
+    await _runJs(
+      'window.hotlineShowCallbackNotice&&window.hotlineShowCallbackNotice(${jsonEncode(text)});',
+    );
+  }
+
+  Future<void> _toast(String text) async {
+    await _runJs(
+      'window.hotlineShowCallbackToast&&window.hotlineShowCallbackToast(${jsonEncode(text)});',
+    );
+  }
+
+  Future<void> _runJs(String script) async {
+    if (Platform.isWindows) {
+      await _windowsController?.executeScript(script);
+    } else {
+      await _androidController?.runJavaScript(script);
+    }
+  }
+
   Future<void> _pushTagCatalog() async {
     final catalog = await widget.tags.loadCatalog();
     final inset = mounted ? MediaQuery.viewPaddingOf(context).bottom : 0;
@@ -440,6 +558,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       'likes apply issue=${widget.issueName} liked=$liked',
     );
     unawaited(_pushTagCatalog());
+    unawaited(_pushBlindPick());
+    unawaited(_showCallbackNotice(likes));
     final script = likesApplyScript(likes);
     if (Platform.isWindows) {
       await _windowsController?.executeScript(script);
