@@ -213,6 +213,7 @@ class LibraryService {
               fileDate: fileDate,
               metaDate: dateFromIssueMeta(meta),
             ),
+            lastCall: meta['lastCall'] == true,
           ),
         );
       } catch (_) {

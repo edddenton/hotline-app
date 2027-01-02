@@ -8,6 +8,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart';
 
+import '../likes/last_call.dart';
 import '../likes/likes_apply.dart';
 import '../likes/likes_controller.dart';
 import '../likes/likes_file.dart';
@@ -29,6 +30,7 @@ class ReaderPage extends StatefulWidget {
     required this.likes,
     required this.splash,
     required this.tags,
+    this.lastCall = false,
   });
 
   final String title;
@@ -38,6 +40,7 @@ class ReaderPage extends StatefulWidget {
   final LikesController likes;
   final SplashStore splash;
   final TagStore tags;
+  final bool lastCall;
 
   @override
   State<ReaderPage> createState() => _ReaderPageState();
@@ -276,7 +279,15 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       );
       _likes = likes;
       if (await issueAllowsSplash(widget.file)) {
-        _likes = await widget.likes.noteCallback(likes);
+        _likes = await widget.likes.noteCallback(_likes ?? likes);
+      }
+      if (widget.lastCall ||
+          await issueIsLastCall(
+            widget.file,
+            title: widget.title,
+            fileName: widget.issueName,
+          )) {
+        _likes = await widget.likes.noteLastCall(_likes ?? likes);
       }
       if (!widget.likes.client.isLoggedIn) {
         unawaited(_reloadLikesWhenSignedIn(shown));

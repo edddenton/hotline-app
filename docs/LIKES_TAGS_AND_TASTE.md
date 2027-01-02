@@ -64,6 +64,7 @@ A 1.1 file can contain likes, positive tags, negative tags, and detail tags. A 1
 | `year` | Year folder. |
 | `shown` | Every photo ID that was in the issue when it was opened. |
 | `callback` | `true` when the issue is a Callback issue. Omitted when false. |
+| `lastCall` | `true` when the issue is a Last Call. Omitted when false. A missing field is read as false. |
 | `likes` | One entry per photo that was liked, unliked, or tagged. |
 | `liked` | `true` if the photo is liked. |
 | `ts` | Time of the like or unlike, in milliseconds. |
@@ -75,6 +76,8 @@ A 1.1 file can contain likes, positive tags, negative tags, and detail tags. A 1
 Empty `tags` or `negatives` are left out of the written file. A missing `on` is read as selected. A detail may also be stored as a bare timestamp; that is read as selected at that time.
 
 When a Callback issue is opened, the app marks the likes file `callback: true` if it was not already marked.
+
+A Last Call is the annual best-of. Its photos are re-runs from earlier issues. An issue is a Last Call when its HTML contains `var lastCall = true;`, or its `.meta.json` has `"lastCall": true`, or the title or file name contains `Last Call`. When such an issue is opened, the app marks the likes file `lastCall: true` if it was not already marked. Likes and tags in a Last Call still save, sync, merge, and display as usual. Only a Callback issue can set the splash.
 
 ### What the buttons do
 
@@ -102,6 +105,7 @@ MEGA can briefly hold more than one copy of the same likes file. The app merges 
 
 - `shown` becomes the union of both lists. A photo ID that appears in either copy stays.
 - `callback` is true if either copy says true.
+- `lastCall` is true if either copy says true.
 - For the like itself, the newer photo `ts` wins, including an unlike.
 - Each tag, negative tag, and detail is merged on its own timestamp. The newer `ts` for that one choice wins. A newer Pose choice does not erase an older Feet choice.
 - If the winning like is an unlike, positive tags whose own `ts` is not newer than that unlike are turned off. A positive tag stamped after the unlike is kept. Negative tags are not cleared by an unlike.
@@ -160,6 +164,8 @@ Negative tags are not all the same kind of "no".
 
 A Callback issue counts double in the taste profile, using `callbackMultiplier` (2 unless `tags.json` changes it).
 
+A Last Call does not count a photo that already appeared in an earlier, non-Last-Call likes file. Re-liking that repeat, skipping it, or tagging it adds nothing to the profile. The earlier issue already recorded that photo. A Last Call photo that never appeared elsewhere counts normally, at weight 1. A Last Call is not a Callback. If both flags are somehow set, the repeat skip still applies, and the weight stays 1.
+
 `shown` lists photos that were in the issue. A photo in `shown` that is not liked is a weak negative signal, not a tagged dislike. The owner may simply have left it alone.
 
 Read likes files. Do not write them.
@@ -186,7 +192,11 @@ Settings shows **Your taste** as the five highest tag ids and scores, not the fu
 
 These constants are the ones in `lib/likes/taste_profile.dart` and `lib/likes/tag_catalog.dart`.
 
-`issueWeight` is `callbackMultiplier` when the likes file has `callback: true`. Otherwise it is 1. The default multiplier is 2.
+`issueWeight` is `callbackMultiplier` when the likes file has `callback: true` and is not a Last Call. Otherwise it is 1. The default multiplier is 2. A Last Call always uses weight 1.
+
+Before scoring, the profile collects every photo ID that appears in `shown` or `likes` of any likes file that is not a Last Call. Photo IDs are matched exactly as stored.
+
+For a likes file with `lastCall: true`, a photo ID in that earlier set is skipped. A skipped photo adds nothing: no shown count, no liked weight, no unliked `0.15` penalty, no tag or detail score, no negative score, no model penalty, and no combination. A Last Call photo that is not in that earlier set is scored with the rules below.
 
 `decay(ts)` is 1 when `ts` is 0 or missing. Otherwise:
 
@@ -330,6 +340,7 @@ Do:
 - Treat quality problems as notes about that shot.
 - Treat an unliked photo in `shown` as a weak signal.
 - Count a Callback issue as double when you reason from raw likes and no profile is available.
+- When you reason from raw likes, ignore a Last Call photo ID that also appears in a non-Last-Call likes file. Count a Last Call photo that never appeared elsewhere at weight 1.
 - Report a likes file that looks wrong. Do not repair it.
 
 Don't:
@@ -340,3 +351,4 @@ Don't:
 - Don't treat `bad-lighting`, out-of-focus feet, or cropped feet as a dislike of the model.
 - Don't treat a missing like as a negative tag.
 - Don't assume the heart opens the tag tray. It does not.
+- Don't count a Last Call repeat as a second like, and don't count a skipped Last Call repeat as a pass on that model.

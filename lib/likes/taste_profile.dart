@@ -92,9 +92,27 @@ TasteProfile buildTasteProfile({
     return parts.length >= 2 ? parts[1] : photoId;
   }
 
+  final earlierIds = <String>{};
   for (final file in files) {
-    final issueWeight = file.callback ? catalog.callbackMultiplier : 1.0;
+    if (file.lastCall) {
+      continue;
+    }
+    earlierIds.addAll(file.shown);
+    earlierIds.addAll(file.likes.keys);
+  }
+
+  for (final file in files) {
+    // A Last Call is a best-of of earlier photos. It is not a Callback, so its
+    // weight stays 1 even if both flags are somehow set. Repeats add nothing.
+    final issueWeight = file.lastCall
+        ? 1.0
+        : (file.callback ? catalog.callbackMultiplier : 1.0);
+    bool skipRepeat(String photoId) =>
+        file.lastCall && earlierIds.contains(photoId);
     for (final photoId in file.shown) {
+      if (skipRepeat(photoId)) {
+        continue;
+      }
       final model = modelOf(photoId);
       modelShown[model] = (modelShown[model] ?? 0) + issueWeight;
       final like = file.likes[photoId];
@@ -130,6 +148,9 @@ TasteProfile buildTasteProfile({
       }
     }
     file.likes.forEach((photoId, like) {
+      if (skipRepeat(photoId)) {
+        return;
+      }
       final model = modelOf(photoId);
       like.negatives.forEach((id, choice) {
         if (!choice.on) {

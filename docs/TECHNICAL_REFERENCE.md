@@ -86,6 +86,7 @@ Diagnostics and thrown errors pass through `redactMegaSecrets()`. Session ids, `
   "model": "Paisley",
   "set": "Morning Photo Shoot",
   "callback": false,
+  "lastCall": false,
   "photoCount": 4
 }
 ```
@@ -96,7 +97,9 @@ The library label uses `title` unless it is missing, empty, or exactly `Hotline`
 
 The full schema, merge rules, and behavior are in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md). Merge rule: union of `shown`; for each photo ID, the greater like `ts` wins, including an unlike. Each tag, negative tag, and detail merges by its own timestamp. An unlike clears positive tags that are not newer than the unlike, and keeps negative tags. If a positive tag is still on, the photo is treated as liked.
 
-A 1.0 likes file has only `liked` and `ts`. Hotline 1.1 loads that file and treats missing tags as empty. A 1.1 file adds optional `tags`, `negatives`, and `callback`. A 1.0 app ignores those extra fields. If a 1.0 app later rewrites the same likes file, it can drop the tags, because 1.0 writes only `liked` and `ts`.
+A 1.0 likes file has only `liked` and `ts`. Hotline 1.1 loads that file and treats missing tags as empty. A 1.1 file adds optional `tags`, `negatives`, `callback`, and `lastCall`. `lastCall` is omitted when false, and two copies merge it with OR. A 1.0 app ignores those extra fields. If a 1.0 app later rewrites the same likes file, it can drop the tags, because 1.0 writes only `liked` and `ts`.
+
+An issue is a Last Call when its HTML contains `var lastCall = true;`, or its sidecar has `"lastCall": true`, or the title or file name contains `Last Call`. Opening it sets `lastCall: true` on the likes file. Likes and tags still save and display as usual. Only a Callback issue can set the splash.
 
 ### Tag definitions `/Hotline/app/tags.json`
 
@@ -104,7 +107,7 @@ Optional. If the file is missing, unreadable, or has an empty tag list, the app 
 
 ### Taste profile
 
-The app rebuilds `/Hotline/app/taste-profile.json` and `/Hotline/app/taste-profile.md` after startup sync, without blocking the splash, and again from Settings. The startup rebuild includes the splash photo bonus. The Settings rebuild uses the likes copies already on the device and does not pass the splash photo. These files are derived. Do not edit them. The formula is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
+The app rebuilds `/Hotline/app/taste-profile.json` and `/Hotline/app/taste-profile.md` after startup sync, without blocking the splash, and again from Settings. The startup rebuild includes the splash photo bonus. The Settings rebuild uses the likes copies already on the device and does not pass the splash photo. A Last Call likes file skips every photo ID that also appears in a non-Last-Call likes file. Those repeats add no shown count, weight, penalty, tag score, or combination. A Last Call photo that never appeared earlier counts at weight 1. These files are derived. Do not edit them. The formula is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
 
 ### Settings `/Hotline/app/settings.json`
 

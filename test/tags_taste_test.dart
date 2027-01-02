@@ -134,4 +134,179 @@ void main() {
     expect(lighting.kind, 'quality');
     expect(defaultTagCatalog.positive, hasLength(8));
   });
+
+  test('a re-liked Last Call repeat adds nothing to the taste profile', () {
+    const photo = 'Studio/Ada/Set/01';
+    final earlier = LikesFile(
+      issue: 'Week',
+      year: '2027',
+      shown: const [photo],
+      likes: {
+        photo: const PhotoLike(liked: true, ts: 1000),
+      },
+    );
+    final lastCall = LikesFile(
+      issue: 'Last Call',
+      year: '2027',
+      shown: const [photo],
+      lastCall: true,
+      likes: {
+        photo: PhotoLike(
+          liked: true,
+          ts: 1000,
+          tags: {'pose': const TagChoice(on: true, ts: 1000)},
+        ),
+      },
+    );
+    final profile = buildTasteProfile(
+      files: [earlier, lastCall],
+      catalog: defaultTagCatalog,
+      now: DateTime.fromMillisecondsSinceEpoch(1000),
+    );
+    expect(profile.tags['pose'], isNull);
+    expect(profile.models['Ada'], 1);
+    expect(profile.combos, isEmpty);
+  });
+
+  test('a skipped Last Call repeat adds no pass penalty', () {
+    const photo = 'Studio/Ada/Set/01';
+    final earlier = LikesFile(
+      issue: 'Week',
+      year: '2027',
+      shown: const [photo],
+      likes: {
+        photo: const PhotoLike(liked: true, ts: 1000),
+      },
+    );
+    final lastCall = LikesFile(
+      issue: 'Last Call',
+      year: '2027',
+      shown: const [photo],
+      lastCall: true,
+      likes: const {},
+    );
+    final profile = buildTasteProfile(
+      files: [earlier, lastCall],
+      catalog: defaultTagCatalog,
+      now: DateTime.fromMillisecondsSinceEpoch(1000),
+    );
+    expect(profile.models['Ada'], 1);
+  });
+
+  test('a new photo in a Last Call counts at weight 1', () {
+    const photo = 'Studio/Bea/Best/01';
+    final lastCall = LikesFile(
+      issue: 'Last Call',
+      year: '2027',
+      shown: const [photo],
+      lastCall: true,
+      callback: true,
+      likes: {
+        photo: const PhotoLike(liked: true, ts: 1000),
+      },
+    );
+    final profile = buildTasteProfile(
+      files: [lastCall],
+      catalog: defaultTagCatalog,
+      now: DateTime.fromMillisecondsSinceEpoch(1000),
+    );
+    expect(profile.models['Bea'], 1);
+  });
+
+  test('a negative tag on a Last Call repeat adds nothing', () {
+    const photo = 'Studio/Ada/Set/01';
+    final earlier = LikesFile(
+      issue: 'Week',
+      year: '2027',
+      shown: const [photo],
+      likes: {
+        photo: const PhotoLike(liked: true, ts: 1000),
+      },
+    );
+    final lastCall = LikesFile(
+      issue: 'Last Call',
+      year: '2027',
+      shown: const [photo],
+      lastCall: true,
+      likes: {
+        photo: PhotoLike(
+          liked: false,
+          ts: 1000,
+          negatives: {'neg-face': const TagChoice(on: true, ts: 1000)},
+        ),
+      },
+    );
+    final profile = buildTasteProfile(
+      files: [earlier, lastCall],
+      catalog: defaultTagCatalog,
+      now: DateTime.fromMillisecondsSinceEpoch(1000),
+    );
+    expect(profile.tags['neg-face'], isNull);
+    expect(profile.models['Ada'], 1);
+  });
+
+  test('an old likes file without lastCall still counts a repeated photo', () {
+    const photo = 'Studio/Ada/Set/01';
+    final earlier = LikesFile(
+      issue: 'Week',
+      year: '2027',
+      shown: const [photo],
+      likes: {
+        photo: const PhotoLike(liked: true, ts: 1000),
+      },
+    );
+    final later = LikesFile.fromJson({
+      'issue': 'Best Of',
+      'year': '2027',
+      'shown': [photo],
+      'likes': {
+        photo: {'liked': true, 'ts': 1000},
+      },
+    });
+    expect(later.lastCall, isFalse);
+    final profile = buildTasteProfile(
+      files: [earlier, later],
+      catalog: defaultTagCatalog,
+      now: DateTime.fromMillisecondsSinceEpoch(1000),
+    );
+    // Two shown copies, both liked at weight 1: (1 + 1) / (1 + 1) = 1.
+    // The shown total is 2, so a skipped repeat would have left the score at 1
+    // as well. Check the shown weight through a skipped unlike instead.
+    expect(profile.models['Ada'], 1);
+    final skipped = buildTasteProfile(
+      files: [
+        earlier,
+        LikesFile(
+          issue: 'Best Of',
+          year: '2027',
+          shown: const [photo],
+          likes: const {},
+        ),
+      ],
+      catalog: defaultTagCatalog,
+      now: DateTime.fromMillisecondsSinceEpoch(1000),
+    );
+    // Without lastCall, the second showing is a pass: (1 - 0.15) / 2 = 0.425.
+    expect(skipped.models['Ada'], closeTo(0.425, 0.0001));
+  });
+
+  test('likes files omit lastCall unless it is true, and merge keeps it', () {
+    final plain = LikesFile(
+      issue: 'Week',
+      year: '2027',
+      shown: const ['Studio/Ada/Set/01'],
+      likes: const {},
+    );
+    expect(plain.toJson().containsKey('lastCall'), isFalse);
+    final marked = LikesFile.fromJson({
+      'issue': 'Last Call',
+      'year': '2027',
+      'shown': ['Studio/Ada/Set/01'],
+      'lastCall': true,
+      'likes': {},
+    });
+    expect(marked.lastCall, isTrue);
+    expect(marked.toJson()['lastCall'], isTrue);
+    expect(mergeLikes(plain, marked).lastCall, isTrue);
+  });
 }

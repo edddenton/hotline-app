@@ -1,8 +1,8 @@
 # Hotline 1.1 test checklist
 
-Run this on the Samsung S24 Ultra and on the Windows 11 PC after installing v1.1.4.
+Run this on the Samsung S24 Ultra and on the Windows 11 PC after installing v1.1.5.
 
-1. Settings shows `v1.1.4 (build 33)`.
+1. Settings shows `v1.1.5 (build 34)`.
 2. A liked heart is pink `#F96EA2` on the cover, on the photo, and in the enlarged viewer.
 3. Open a weekday issue and a Callback issue. Like a photo with one tap. The heart does not open the tag tray.
 4. In the enlarged view, the button next to the heart shows `#` at the button's size, without a first-frame jump. Open a photo that already has tags, including a count of 10 or more if you have one. Before pressing `#`, the count is a small number beside `#`, not a second large character. Press `#`. The tray opens and stays open. Press it again and the tray closes.

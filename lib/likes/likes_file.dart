@@ -117,6 +117,7 @@ class LikesFile {
     required this.shown,
     required this.likes,
     this.callback = false,
+    this.lastCall = false,
   });
 
   final String issue;
@@ -124,12 +125,14 @@ class LikesFile {
   final List<String> shown;
   final Map<String, PhotoLike> likes;
   final bool callback;
+  final bool lastCall;
 
   Map<String, Object> toJson() => {
     'issue': issue,
     'year': year,
     'shown': shown,
     if (callback) 'callback': true,
+    if (lastCall) 'lastCall': true,
     'likes': likes.map((key, value) => MapEntry(key, value.toJson())),
   };
 
@@ -160,6 +163,7 @@ class LikesFile {
       shown: shown,
       likes: likes,
       callback: json['callback'] == true,
+      lastCall: json['lastCall'] == true,
     );
     return healLikes(file);
   }
@@ -186,6 +190,7 @@ LikesFile healLikes(LikesFile file) {
     shown: file.shown,
     likes: likes,
     callback: file.callback,
+    lastCall: file.lastCall,
   );
 }
 
@@ -212,6 +217,7 @@ LikesFile mergeLikes(LikesFile left, LikesFile right) {
     shown: shown,
     likes: likes,
     callback: left.callback || right.callback,
+    lastCall: left.lastCall || right.lastCall,
   );
 }
 

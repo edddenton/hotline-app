@@ -60,12 +60,14 @@ model: Paisley
 set: Morning Photo Shoot
 date: 2027-01-01
 callback: false
+last_call: false
 ```
 
 - `studio`, `model`, and `set` build the photo ID prefix and the library title.
 - The library title written to the sidecar is `<Model> - <Set Title>`, for example `Paisley - Morning Photo Shoot`.
 - `date` is `YYYY-MM-DD`. The library sorts by this date.
 - `callback: true` marks a Callback issue. Only then does the reader offer **Set as splash**.
+- `last_call: true` marks a Last Call, the annual best-of. The built HTML contains `var lastCall = true;`, and the sidecar contains `"lastCall": true`. If `edition` is `annual` and `last_call` is omitted, the kit marks the issue as a Last Call. A Last Call is not a Callback, so it cannot set the splash unless `callback` is also true.
 - `title: Hotline` is the magazine masthead. It is not the library title.
 
 A commented example of the other kit options is `kit/examples/issue.example.yaml`. Photo paths in the config are relative to the `--photos` folder.
@@ -101,6 +103,7 @@ Check the sidecar before upload. It should look like:
   "model": "Paisley",
   "set": "Morning Photo Shoot",
   "callback": false,
+  "lastCall": false,
   "photoCount": 4
 }
 ```
@@ -194,7 +197,7 @@ A 1.0 file looks like:
 - `liked` is true or false.
 - `ts` is the time of that choice, in milliseconds.
 
-A 1.1 file can also contain `callback`, and each likes entry can contain `tags` and `negatives`. The full schema is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
+A 1.1 file can also contain `callback` and `lastCall`, and each likes entry can contain `tags` and `negatives`. The full schema is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
 
 When two copies disagree, the shown lists are combined and the newer like `ts` wins for each photo. Each tag keeps its own newer timestamp.
 

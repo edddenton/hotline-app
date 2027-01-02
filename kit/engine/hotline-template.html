@@ -1123,6 +1123,7 @@
   var shown = [];
   try { shown = JSON.parse(shownNode ? shownNode.textContent : "[]") || []; } catch (e) { shown = []; }
   var callback = {{ 'true' if issue.callback else 'false' }};
+  var lastCall = {{ 'true' if issue.last_call else 'false' }};
   var storageKey = "hotline-likes:" + (shown.join("|") || location.pathname);
 
   function post(payload) {
