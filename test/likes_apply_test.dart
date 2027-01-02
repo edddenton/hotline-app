@@ -75,7 +75,8 @@ String _fixtureHtml(String applyScript) {
   }
   final script = template
       .substring(start, end + '</script>'.length)
-      .replaceAll("{{ 'true' if issue.callback else 'false' }}", 'false');
+      .replaceAll("{{ 'true' if issue.callback else 'false' }}", 'false')
+      .replaceAll("{{ 'true' if issue.last_call else 'false' }}", 'false');
   final photos = _ids
       .map(
         (id) =>

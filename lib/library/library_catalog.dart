@@ -23,6 +23,7 @@ class LibraryCatalog {
               'issue': _fileJson(issue.issue),
               if (issue.cover != null) 'cover': _fileJson(issue.cover!),
               if (issue.meta != null) 'meta': _fileJson(issue.meta!),
+              if (issue.lastCall) 'lastCall': true,
             },
           )
           .toList(),
@@ -67,6 +68,7 @@ class LibraryCatalog {
             issue: issue,
             cover: _fileFrom(raw['cover']),
             meta: _fileFrom(raw['meta']),
+            lastCall: raw['lastCall'] == true,
           ),
         );
       }

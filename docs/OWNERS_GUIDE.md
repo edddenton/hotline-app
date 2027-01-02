@@ -99,6 +99,8 @@ Tag names and the longer explanations live in `/Hotline/app/tags.json` on MEGA. 
 
 Settings has **Your taste**, a short read-only summary, and **Rebuild taste profile**. The app also rebuilds that profile after startup sync. The profile is written to `/Hotline/app/taste-profile.json` and `taste-profile.md`. Do not edit those files.
 
+A Last Call is the annual best-of. Liking a photo there still saves. The taste profile does not count that photo again if it already appeared in an earlier issue.
+
 How likes, tags, and the taste profile work, including what each tag means, is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
 
 ## Splash
@@ -131,7 +133,7 @@ The picture is a preview of the Settings screen. The real screen uses the same l
 - **Clear splash** removes the splash picture.
 - **Sign out** clears the saved session and the local cache.
 
-The version and build number are shown in Settings and on the login screen. The current release line is `v1.1.4 (build 33)` until the next release.
+The version and build number are shown in Settings and on the login screen. The current release line is `v1.1.5 (build 34)` until the next release.
 
 ## Offline
 

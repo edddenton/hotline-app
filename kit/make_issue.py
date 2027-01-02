@@ -221,7 +221,7 @@ def fmt_dates(cfg):
     return long, mono
 
 
-def write_issue_meta(destination, *, date, title, magazine, studio, model, set_name, callback, photo_count):
+def write_issue_meta(destination, *, date, title, magazine, studio, model, set_name, callback, last_call, photo_count):
     payload = {
         "date": date,
         "title": title,
@@ -230,6 +230,7 @@ def write_issue_meta(destination, *, date, title, magazine, studio, model, set_n
         "model": model,
         "set": set_name,
         "callback": bool(callback),
+        "lastCall": bool(last_call),
         "photoCount": int(photo_count),
     }
     destination.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -378,6 +379,10 @@ def main(argv=None):
     set_name = str(cfg.get("set") or photos.name).strip() or photos.name
     issue["photo_prefix"] = "/".join(part.replace("/", "-") for part in (studio, model, set_name))
     issue["callback"] = bool(cfg.get("callback", False))
+    last_call = cfg.get("last_call", cfg.get("lastCall", edition_key == "annual"))
+    if not isinstance(last_call, bool):
+        sys.exit("Config 'last_call' must be true or false.")
+    issue["last_call"] = last_call
     cover_max_width = cfg.get("cover_max_width")
     if cover_max_width is not None and (isinstance(cover_max_width, bool) or not isinstance(cover_max_width, int) or cover_max_width < 1):
         sys.exit("Config 'cover_max_width' must be a positive whole number of pixels, or omitted to keep full resolution.")
@@ -417,6 +422,7 @@ def main(argv=None):
         model=model,
         set_name=set_name,
         callback=issue["callback"],
+        last_call=issue["last_call"],
         photo_count=photo_count,
     )
     write_issue_meta(out / f"{out.name}.meta.json", **meta_args)

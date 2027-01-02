@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotline/likes/likes_file.dart';
+import 'package:hotline/likes/last_call.dart';
 import 'package:hotline/splash/splash_store.dart';
 
 void main() {
@@ -58,6 +59,27 @@ void main() {
 
     expect(await issueAllowsSplash(callback), isTrue);
     expect(await issueAllowsSplash(weekday), isFalse);
+    await dir.delete(recursive: true);
+  });
+
+  test('a Last Call is detected from the HTML marker, sidecar, or name', () async {
+    final dir = await Directory.systemTemp.createTemp('hotline-last-call');
+    final marked = File('${dir.path}/marked.html');
+    final named = File('${dir.path}/named.html');
+    final plain = File('${dir.path}/plain.html');
+    await marked.writeAsString('<script>var lastCall = true;</script>');
+    await named.writeAsString('<script>var lastCall = false;</script>');
+    await plain.writeAsString('<script>var callback = false;</script>');
+    await File('${dir.path}/named.meta.json').writeAsString('{"lastCall": true}');
+
+    expect(await issueIsLastCall(marked), isTrue);
+    expect(await issueIsLastCall(named), isTrue);
+    expect(
+      await issueIsLastCall(plain, title: 'Hotline - Last Call', fileName: 'Best Of'),
+      isTrue,
+    );
+    expect(await issueIsLastCall(plain, fileName: 'Paisley - Morning'), isFalse);
+    expect(await issueAllowsSplash(marked), isFalse);
     await dir.delete(recursive: true);
   });
 }

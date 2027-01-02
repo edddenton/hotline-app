@@ -95,6 +95,7 @@ class LikesController {
         photoId: _likedPhoto(current.likes[photoId], liked: liked, ts: ts),
       },
       callback: current.callback,
+      lastCall: current.lastCall,
     );
     await _writeLocal(next);
     if (client.isLoggedIn) {
@@ -117,6 +118,30 @@ class LikesController {
       shown: current.shown,
       likes: current.likes,
       callback: true,
+      lastCall: current.lastCall,
+    );
+    await _writeLocal(next);
+    if (client.isLoggedIn) {
+      _pendingUploads['${next.year}/${next.issue}'] = next;
+      _uploadTimer?.cancel();
+      _uploadTimer = Timer(const Duration(seconds: 2), () {
+        unawaited(flushPendingUploads());
+      });
+    }
+    return next;
+  }
+
+  Future<LikesFile> noteLastCall(LikesFile current) async {
+    if (current.lastCall) {
+      return current;
+    }
+    final next = LikesFile(
+      issue: current.issue,
+      year: current.year,
+      shown: current.shown,
+      likes: current.likes,
+      callback: current.callback,
+      lastCall: true,
     );
     await _writeLocal(next);
     if (client.isLoggedIn) {
@@ -143,6 +168,7 @@ class LikesController {
       year: current.year,
       shown: current.shown,
       callback: current.callback,
+      lastCall: current.lastCall,
       likes: {
         ...current.likes,
         photoId: previous.copyWith(

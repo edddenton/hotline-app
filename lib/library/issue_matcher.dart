@@ -23,6 +23,7 @@ class MagazineIssue {
     required this.sortDate,
     this.cover,
     this.meta,
+    this.lastCall = false,
   });
 
   final String baseName;
@@ -32,8 +33,9 @@ class MagazineIssue {
   final RemoteFile? meta;
   final String year;
   final DateTime sortDate;
+  final bool lastCall;
 
-  MagazineIssue copyWith({String? title, DateTime? sortDate}) {
+  MagazineIssue copyWith({String? title, DateTime? sortDate, bool? lastCall}) {
     return MagazineIssue(
       baseName: baseName,
       title: title ?? this.title,
@@ -42,6 +44,7 @@ class MagazineIssue {
       meta: meta,
       year: year,
       sortDate: sortDate ?? this.sortDate,
+      lastCall: lastCall ?? this.lastCall,
     );
   }
 }

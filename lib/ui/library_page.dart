@@ -193,6 +193,7 @@ class _LibraryPageState extends State<LibraryPage> {
             likes: widget.likes,
             splash: widget.splash,
             tags: widget.tags,
+            lastCall: issue.lastCall,
           ),
         ),
       );

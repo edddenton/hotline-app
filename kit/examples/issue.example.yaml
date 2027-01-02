@@ -7,6 +7,8 @@
 title: Hotline                 # masthead text on the cover (drawn as SVG outlines; see glyph note in the guide)
 # masthead: Bird Weekly        # optional: masthead text if different from title
 edition: weekday               # weekday | saturday | sunday | annual  (picks the default edition name + subtitle)
+# last_call: false             # true marks the annual Last Call. edition: annual does this when last_call is omitted.
+# callback: false              # true marks a Callback issue, which can set the splash
 # edition_name: Bird Weekly    # optional: name in the footer and browser tab (default derives from title + edition)
 # subtitle: Spring             # optional: text under the masthead (default: the date, or the edition's subtitle)
 issue_label: Issue 01          # small label at the top of pages; leave "" to hide it
