@@ -1,12 +1,12 @@
 # Hotline 1.1 test checklist
 
-Run this on the Samsung S24 Ultra and on the Windows 11 PC after installing v1.1.3.
+Run this on the Samsung S24 Ultra and on the Windows 11 PC after installing v1.1.4.
 
-1. Settings shows `v1.1.3 (build 32)`.
+1. Settings shows `v1.1.4 (build 33)`.
 2. A liked heart is pink `#F96EA2` on the cover, on the photo, and in the enlarged viewer.
 3. Open a weekday issue and a Callback issue. Like a photo with one tap. The heart does not open the tag tray.
-4. In the enlarged view, the button next to the heart shows `#` at the button's size, without a first-frame jump. Press it. The tray opens and stays open. Press it again and the tray closes.
-5. Open the tray. Every chip, including Not quite, is visible or reachable on the phone. Pick Pose and Feet. Feet opens Soles, Toes, and Arches. Selected positive chips fill `#68FFA9` with dark text. The `#` button shows the count.
+4. In the enlarged view, the button next to the heart shows `#` at the button's size, without a first-frame jump. Open a photo that already has tags, including a count of 10 or more if you have one. Before pressing `#`, the count is a small number beside `#`, not a second large character. Press `#`. The tray opens and stays open. Press it again and the tray closes.
+5. Open the tray. Every chip, including Not quite, is visible or reachable on the phone. Pick Pose and Feet. Feet opens Soles, Toes, and Arches. Selected positive chips fill `#68FFA9` with dark text. The `#` button shows the small count.
 6. Tap Feet again. The tag and its details clear.
 7. Tap **Not quite**. Negative chips use `#FF6D35`. Add Bad lighting on a photo you did not like. The photo stays unliked, the chip fills orange, and the enlarged view stays open.
 8. With the tray open, swipe to the next photo. The tray stays open and shows that photo's tags. The side arrows still change photos. Tag a few photos. Each tag stays on the photo you tagged.
