@@ -29,6 +29,7 @@ const hotlineLightboxLayoutPatch = r'''
         "#hl-lightbox .lb-original::after,#hl-lightbox .lb-splash::after{display:block;font-size:18px !important;line-height:1 !important;}",
         "#hl-lightbox .lb-original::after{content:'↗';}",
         "#hl-lightbox .lb-splash::after{content:'▣';}",
+        "#hl-lightbox .lb-prev,#hl-lightbox .lb-next{top:50% !important;bottom:auto !important;transform:translateY(-50%) !important;}",
         "}"
       ].join("");
       document.head.appendChild(style);

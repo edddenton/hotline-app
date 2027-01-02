@@ -85,11 +85,13 @@ Do not edit likes files by hand. Bots that curate issues may read them, but must
 
 A plain like is still one tap on the heart. The heart only likes or unlikes. It does not open the tag tray.
 
-In the enlarged photo view, **Tags** sits next to the heart. Press it to open the tray, and press it again to close the tray. The tray stays open while you swipe through photos, and the chips change to the photo on screen. Closing the enlarged view also closes the tray.
+In the enlarged photo view, a **#** button sits next to the heart. Press it to open the tray, and press it again to close the tray. The tray stays open while you swipe through photos, and the chips change to the photo on screen. The side arrows still change photos while the tray is open. Closing the enlarged view also closes the tray.
 
-The tray offers Pose, Face, Expression, Body, Feet, Angle, Setting, and Outfit. Tap a tag to pick it. Body and Feet open a smaller row of details. Tap the tag again to clear it. Picking a positive tag on a photo you have not liked also likes that photo.
+The tray offers Pose, Face, Expression, Body, Feet, Angle, Setting, and Outfit. On a phone the chips wrap onto more than one line. Tap a tag to pick it. A selected positive chip fills green `#68FFA9`. Body and Feet open a smaller row of details. Tap the tag again to clear it. Picking a positive tag on a photo you have not liked also likes that photo.
 
-**Not quite** switches the tray to reasons a photo did not work. Negative tags do not change the like. Unliking a photo removes its positive tags and keeps any negative tags. The Tags button shows a count when the current photo has tags.
+**Not quite** switches the tray to reasons a photo did not work. Negative chips use orange `#FF6D35`. Negative tags do not change the like. Unliking a photo removes its positive tags and keeps any negative tags. The `#` button shows a count when the current photo has tags.
+
+While an issue is open, the app checks MEGA about every 45 seconds, and again when the app comes back to the front, so a like or tag from the other device appears without leaving the issue.
 
 On a PC, `T` opens or closes the tray while a photo is enlarged.
 
@@ -127,7 +129,7 @@ The picture is a preview of the Settings screen. The real screen uses the same l
 - **Clear splash** removes the splash picture.
 - **Sign out** clears the saved session and the local cache.
 
-The version and build number are shown in Settings and on the login screen. The current release line is `v1.1.2 (build 31)` until the next release.
+The version and build number are shown in Settings and on the login screen. The current release line is `v1.1.3 (build 32)` until the next release.
 
 ## Offline
 
