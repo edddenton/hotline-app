@@ -221,7 +221,7 @@ def fmt_dates(cfg):
     return long, mono
 
 
-def write_issue_meta(destination, *, date, title, magazine, studio, model, set_name, callback, last_call, photo_count):
+def write_issue_meta(destination, *, date, title, magazine, studio, model, set_name, callback, last_call, photo_count, blind_pick=""):
     payload = {
         "date": date,
         "title": title,
@@ -233,6 +233,8 @@ def write_issue_meta(destination, *, date, title, magazine, studio, model, set_n
         "lastCall": bool(last_call),
         "photoCount": int(photo_count),
     }
+    if blind_pick:
+        payload["blindPick"] = blind_pick
     destination.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
@@ -383,6 +385,7 @@ def main(argv=None):
     if not isinstance(last_call, bool):
         sys.exit("Config 'last_call' must be true or false.")
     issue["last_call"] = last_call
+    issue["blind_pick"] = ""
     cover_max_width = cfg.get("cover_max_width")
     if cover_max_width is not None and (isinstance(cover_max_width, bool) or not isinstance(cover_max_width, int) or cover_max_width < 1):
         sys.exit("Config 'cover_max_width' must be a positive whole number of pixels, or omitted to keep full resolution.")
@@ -402,6 +405,15 @@ def main(argv=None):
             shown.append(f"{issue['photo_prefix']}/{next_number:02d}")
             next_number += 1
     issue["shown_json"] = json.dumps(shown)
+    blind_pick = str(cfg.get("blind_pick", cfg.get("blindPick", "")) or "").strip()
+    if blind_pick:
+        if not (issue["callback"] or issue["last_call"]):
+            sys.exit("Config 'blind_pick' is only for a Callback or Last Call issue.")
+        if blind_pick.isdigit():
+            blind_pick = f"{issue['photo_prefix']}/{int(blind_pick):02d}"
+        if blind_pick not in shown:
+            sys.exit(f"Config 'blind_pick' photo {blind_pick!r} is not in this issue.")
+    issue["blind_pick"] = blind_pick
     pdf, pages = build_issue(edition_key, issue, cover, final_blocks, previews, links, out,
                              toc_sub=str(cfg.get("toc_sub", "") or ""), toc_note=str(cfg.get("toc_note", "") or ""),
                              pdf=args.pdf, png=args.png, pdf_name=pdf_name)
@@ -424,6 +436,7 @@ def main(argv=None):
         callback=issue["callback"],
         last_call=issue["last_call"],
         photo_count=photo_count,
+        blind_pick=issue["blind_pick"],
     )
     write_issue_meta(out / f"{out.name}.meta.json", **meta_args)
     if args.single_file:

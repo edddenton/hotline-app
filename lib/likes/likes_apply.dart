@@ -16,6 +16,7 @@ String likesApplyScript(LikesFile likes) {
     if (window.hotlineApplyLikes) {
       window.hotlineApplyLikes(likes);
       if (window.hotlineRefreshTagTray) window.hotlineRefreshTagTray();
+      if (window.hotlineApplyBlindPick) window.hotlineApplyBlindPick(${likes.blindPick?.rating ?? 0});
       return true;
     }
     tries += 1;

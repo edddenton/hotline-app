@@ -99,7 +99,13 @@ Tag names and the longer explanations live in `/Hotline/app/tags.json` on MEGA. 
 
 Settings has **Your taste**, a short read-only summary, and **Rebuild taste profile**. The app also rebuilds that profile after startup sync. The profile is written to `/Hotline/app/taste-profile.json` and `taste-profile.md`. Do not edit those files.
 
+A Saturday Callback issue is the past week's liked photos. You can like at most 4 of them. Those 4 feed the year-end Last Call. If 4 are already liked, another heart tap does nothing and the issue says `Callback picks are capped at 4. Unlike one to swap.` Unlike one, then like a different photo. A positive tag that would like a fifth photo is not saved, and the same note appears. Negative tags still work. Unliking always works. If two devices together leave more than 4 likes, none are deleted. The issue says how many to unlike, for example `5 picks: unlike 1 to get back to 4`.
+
 A Last Call is the annual best-of. Liking a photo there still saves. The taste profile does not count that photo again if it already appeared in an earlier issue.
+
+A Callback or Last Call issue can end with a Blind Pick. That is a photo the curator chose because the taste profile expected you to like it. Rate it from 1 to 5 on the card at the end of the issue. You can change the rating later. The Blind Pick photo can still be liked and tagged like any other photo.
+
+Settings shows **Your taste**, and under it **Blind Pick average** when at least one Blind Pick has a rating.
 
 How likes, tags, and the taste profile work, including what each tag means, is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
 
@@ -133,7 +139,7 @@ The picture is a preview of the Settings screen. The real screen uses the same l
 - **Clear splash** removes the splash picture.
 - **Sign out** clears the saved session and the local cache.
 
-The version and build number are shown in Settings and on the login screen. The current release line is `v1.1.5 (build 34)` until the next release.
+The version and build number are shown in Settings and on the login screen. The current release line is `v1.2.0 (build 35)` until the next release.
 
 ## Offline
 

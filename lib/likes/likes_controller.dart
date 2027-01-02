@@ -96,6 +96,7 @@ class LikesController {
       },
       callback: current.callback,
       lastCall: current.lastCall,
+      blindPick: current.blindPick,
     );
     await _writeLocal(next);
     if (client.isLoggedIn) {
@@ -119,6 +120,7 @@ class LikesController {
       likes: current.likes,
       callback: true,
       lastCall: current.lastCall,
+      blindPick: current.blindPick,
     );
     await _writeLocal(next);
     if (client.isLoggedIn) {
@@ -142,6 +144,7 @@ class LikesController {
       likes: current.likes,
       callback: current.callback,
       lastCall: true,
+      blindPick: current.blindPick,
     );
     await _writeLocal(next);
     if (client.isLoggedIn) {
@@ -169,6 +172,7 @@ class LikesController {
       shown: current.shown,
       callback: current.callback,
       lastCall: current.lastCall,
+      blindPick: current.blindPick,
       likes: {
         ...current.likes,
         photoId: previous.copyWith(
@@ -178,6 +182,35 @@ class LikesController {
           negatives: negatives,
         ),
       },
+    );
+    await _writeLocal(next);
+    if (client.isLoggedIn) {
+      _pendingUploads['${next.year}/${next.issue}'] = next;
+      _uploadTimer?.cancel();
+      _uploadTimer = Timer(const Duration(seconds: 2), () {
+        unawaited(flushPendingUploads());
+      });
+    }
+    return next;
+  }
+
+  Future<LikesFile> setBlindPick({
+    required LikesFile current,
+    required String photoId,
+    required int rating,
+    required int ts,
+  }) async {
+    if (rating < 1 || rating > 5 || photoId.isEmpty) {
+      return current;
+    }
+    final next = LikesFile(
+      issue: current.issue,
+      year: current.year,
+      shown: current.shown,
+      likes: current.likes,
+      callback: current.callback,
+      lastCall: current.lastCall,
+      blindPick: BlindPickRating(photoId: photoId, rating: rating, ts: ts),
     );
     await _writeLocal(next);
     if (client.isLoggedIn) {
@@ -454,6 +487,9 @@ class LikesController {
   }
 
   bool _sameLikes(LikesFile left, LikesFile right) {
+    if (!_sameBlindPick(left.blindPick, right.blindPick)) {
+      return false;
+    }
     if (left.likes.length != right.likes.length) {
       return false;
     }
@@ -464,6 +500,15 @@ class LikesController {
       }
     }
     return true;
+  }
+
+  bool _sameBlindPick(BlindPickRating? left, BlindPickRating? right) {
+    if (left == null || right == null) {
+      return left == null && right == null;
+    }
+    return left.photoId == right.photoId &&
+        left.rating == right.rating &&
+        left.ts == right.ts;
   }
 
   Future<void> _upload(LikesFile likes) {

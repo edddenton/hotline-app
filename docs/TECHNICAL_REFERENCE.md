@@ -87,6 +87,7 @@ Diagnostics and thrown errors pass through `redactMegaSecrets()`. Session ids, `
   "set": "Morning Photo Shoot",
   "callback": false,
   "lastCall": false,
+  "blindPick": "Lavish/Paisley/Morning Photo Shoot/04",
   "photoCount": 4
 }
 ```
@@ -97,17 +98,17 @@ The library label uses `title` unless it is missing, empty, or exactly `Hotline`
 
 The full schema, merge rules, and behavior are in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md). Merge rule: union of `shown`; for each photo ID, the greater like `ts` wins, including an unlike. Each tag, negative tag, and detail merges by its own timestamp. An unlike clears positive tags that are not newer than the unlike, and keeps negative tags. If a positive tag is still on, the photo is treated as liked.
 
-A 1.0 likes file has only `liked` and `ts`. Hotline 1.1 loads that file and treats missing tags as empty. A 1.1 file adds optional `tags`, `negatives`, `callback`, and `lastCall`. `lastCall` is omitted when false, and two copies merge it with OR. A 1.0 app ignores those extra fields. If a 1.0 app later rewrites the same likes file, it can drop the tags, because 1.0 writes only `liked` and `ts`.
+A 1.0 likes file has only `liked` and `ts`. Hotline 1.1 loads that file and treats missing tags as empty. A 1.1 file adds optional `tags`, `negatives`, `callback`, and `lastCall`. `lastCall` is omitted when false, and two copies merge it with OR. A 1.2 file can also contain `blindPick` with `photoId`, `rating` 1 to 5, and `ts`. The newer `ts` wins. The field is omitted when unset. A 1.0 app ignores those extra fields. If a 1.0 app later rewrites the same likes file, it can drop the tags, because 1.0 writes only `liked` and `ts`.
 
 An issue is a Last Call when its HTML contains `var lastCall = true;`, or its sidecar has `"lastCall": true`, or the title or file name contains `Last Call`. Opening it sets `lastCall: true` on the likes file. Likes and tags still save and display as usual. Only a Callback issue can set the splash.
 
 ### Tag definitions `/Hotline/app/tags.json`
 
-Optional. If the file is missing, unreadable, or has an empty tag list, the app uses the built-in defaults in `lib/likes/tag_catalog.dart`. A present file replaces that whole list. The owner may edit labels and explainers. Each tag has `id`, `label`, `polarity` (`positive` or `negative`), `kind` (`taste` or `quality`), `explainer`, and optional `details`. `callbackMultiplier` defaults to 2. Keep every `id` stable. The full catalog is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
+Optional. If the file is missing, unreadable, or has an empty tag list, the app uses the built-in defaults in `lib/likes/tag_catalog.dart`. A present file replaces that whole list. The owner may edit labels and explainers. Each tag has `id`, `label`, `polarity` (`positive` or `negative`), `kind` (`taste` or `quality`), `explainer`, and optional `details`. `callbackMultiplier` defaults to 2. `callbackPickCap` defaults to 4. Keep every `id` stable. The full catalog is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
 
 ### Taste profile
 
-The app rebuilds `/Hotline/app/taste-profile.json` and `/Hotline/app/taste-profile.md` after startup sync, without blocking the splash, and again from Settings. The startup rebuild includes the splash photo bonus. The Settings rebuild uses the likes copies already on the device and does not pass the splash photo. A Last Call likes file skips every photo ID that also appears in a non-Last-Call likes file. Those repeats add no shown count, weight, penalty, tag score, or combination. A Last Call photo that never appeared earlier counts at weight 1. These files are derived. Do not edit them. The formula is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
+The app rebuilds `/Hotline/app/taste-profile.json` and `/Hotline/app/taste-profile.md` after startup sync, without blocking the splash, and again from Settings. The startup rebuild includes the splash photo bonus. The Settings rebuild uses the likes copies already on the device and does not pass the splash photo. A Last Call likes file skips every photo ID that also appears in a non-Last-Call likes file. Those repeats add no shown count, weight, penalty, tag score, or combination. A Last Call photo that never appeared earlier counts at weight 1. A Callback repeat that is unliked adds nothing. A liked Callback repeat adds `(callbackMultiplier - 1) * decay` to the model and to each positive tag and detail, and does not add shown weight. If a Callback file has more likes than `callbackPickCap`, only the newest picks count. Blind Pick ratings do not change tag or model scores. They are summarized in `blindPicks`. These files are derived. Do not edit them. The formula is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
 
 ### Settings `/Hotline/app/settings.json`
 

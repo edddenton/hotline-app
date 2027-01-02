@@ -81,10 +81,12 @@ class TagCatalog {
   const TagCatalog({
     required this.tags,
     this.callbackMultiplier = 2,
+    this.callbackPickCap = 4,
   });
 
   final List<TagDef> tags;
   final double callbackMultiplier;
+  final int callbackPickCap;
 
   List<TagDef> get positive =>
       tags.where((tag) => tag.polarity == 'positive').toList();
@@ -93,6 +95,7 @@ class TagCatalog {
 
   Map<String, Object> toJson() => {
     'callbackMultiplier': callbackMultiplier,
+    'callbackPickCap': callbackPickCap,
     'tags': tags.map((tag) => tag.toJson()).toList(),
   };
 
@@ -117,6 +120,7 @@ class TagCatalog {
     return TagCatalog(
       tags: tags,
       callbackMultiplier: (json['callbackMultiplier'] as num?)?.toDouble() ?? 2,
+      callbackPickCap: (json['callbackPickCap'] as num?)?.toInt() ?? 4,
     );
   }
 
@@ -136,6 +140,7 @@ class TagCatalog {
 
 const defaultTagCatalog = TagCatalog(
   callbackMultiplier: 2,
+  callbackPickCap: 4,
   tags: [
     TagDef(
       id: 'pose',

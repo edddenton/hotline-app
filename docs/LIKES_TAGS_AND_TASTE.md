@@ -65,6 +65,7 @@ A 1.1 file can contain likes, positive tags, negative tags, and detail tags. A 1
 | `shown` | Every photo ID that was in the issue when it was opened. |
 | `callback` | `true` when the issue is a Callback issue. Omitted when false. |
 | `lastCall` | `true` when the issue is a Last Call. Omitted when false. A missing field is read as false. |
+| `blindPick` | Optional rating of the Blind Pick photo: `photoId`, `rating` from 1 to 5, and `ts`. Omitted when unset. |
 | `likes` | One entry per photo that was liked, unliked, or tagged. |
 | `liked` | `true` if the photo is liked. |
 | `ts` | Time of the like or unlike, in milliseconds. |
@@ -106,6 +107,7 @@ MEGA can briefly hold more than one copy of the same likes file. The app merges 
 - `shown` becomes the union of both lists. A photo ID that appears in either copy stays.
 - `callback` is true if either copy says true.
 - `lastCall` is true if either copy says true.
+- `blindPick` keeps the rating with the newer `ts`.
 - For the like itself, the newer photo `ts` wins, including an unlike.
 - Each tag, negative tag, and detail is merged on its own timestamp. The newer `ts` for that one choice wins. A newer Pose choice does not erase an older Feet choice.
 - If the winning like is an unlike, positive tags whose own `ts` is not newer than that unlike are turned off. A positive tag stamped after the unlike is kept. Negative tags are not cleared by an unlike.
@@ -162,7 +164,11 @@ Negative tags are not all the same kind of "no".
 - Quality problems are about that shot, not a dislike of the model: `bad-lighting`, and the Feet details `out-of-focus` and `cropped`.
 - `expression-off` is stored as `kind: taste`. Its explainer says a blank, forced, or odd face spoils an otherwise good shot. Read it as a problem with that shot's expression. Do not treat it as a lasting dislike of the model. It does not add the extra model penalty that `neg-face` and `neg-body` add.
 
-A Callback issue counts double in the taste profile, using `callbackMultiplier` (2 unless `tags.json` changes it).
+A Callback issue counts double in the taste profile, using `callbackMultiplier` (2 unless `tags.json` changes it), except for a repeat as described below.
+
+A Callback repeat is a photo ID that also appears in a likes file that is neither a Callback nor a Last Call. An unliked Callback repeat adds nothing. A liked Callback repeat is a pick: it adds `(callbackMultiplier - 1) * decay(ts)` to that model's liked total and to each positive tag and detail on it. With the default multiplier of 2, that bonus is `1 * decay`. The repeat does not add to the model's shown count. Combinations still count. A negative tag on a liked repeat still subtracts `issueWeight * decay`, and the Callback issue weight is the multiplier. A Callback photo that never appeared in an earlier weekday issue keeps the full Callback weight.
+
+A Callback issue keeps at most `callbackPickCap` likes, default 4. If a merge leaves more than that, no like is deleted. The taste profile counts only the newest `callbackPickCap` likes as picks.
 
 A Last Call does not count a photo that already appeared in an earlier, non-Last-Call likes file. Re-liking that repeat, skipping it, or tagging it adds nothing to the profile. The earlier issue already recorded that photo. A Last Call photo that never appeared elsewhere counts normally, at weight 1. A Last Call is not a Callback. If both flags are somehow set, the repeat skip still applies, and the weight stays 1.
 
@@ -231,6 +237,8 @@ The model score is:
 If the shown total is 0, the score is 0 before the penalty. A model that never appears in any `shown` list is left out, even if a likes entry names it.
 
 The profile keeps the 12 combinations with the highest counts.
+
+Blind Pick ratings do not change tag scores or model scores. `blindPicks` records `count`, `average`, and the last 10 ratings, newest first, each with `issue`, `photoId`, `model`, and `rating`.
 
 ### How to read the numbers
 
@@ -339,7 +347,9 @@ Do:
 - Treat positive tags as what Ed liked in that photo.
 - Treat quality problems as notes about that shot.
 - Treat an unliked photo in `shown` as a weak signal.
-- Count a Callback issue as double when you reason from raw likes and no profile is available.
+- Count a Callback issue as double when you reason from raw likes and no profile is available, except an unliked Callback repeat, which adds nothing, and a liked Callback repeat, which adds one extra like at the default multiplier.
+- Treat a Callback issue as capped at `callbackPickCap` likes, default 4. If more likes are present, count only the newest ones as picks.
+- Read Blind Pick ratings as a check on the profile. Do not fold them into tag or model scores.
 - When you reason from raw likes, ignore a Last Call photo ID that also appears in a non-Last-Call likes file. Count a Last Call photo that never appeared elsewhere at weight 1.
 - Report a likes file that looks wrong. Do not repair it.
 
@@ -352,3 +362,5 @@ Don't:
 - Don't treat a missing like as a negative tag.
 - Don't assume the heart opens the tag tray. It does not.
 - Don't count a Last Call repeat as a second like, and don't count a skipped Last Call repeat as a pass on that model.
+- Don't count an unliked Callback repeat as a pass.
+- Don't delete extra Callback likes to enforce the cap.

@@ -67,8 +67,21 @@ last_call: false
 - The library title written to the sidecar is `<Model> - <Set Title>`, for example `Paisley - Morning Photo Shoot`.
 - `date` is `YYYY-MM-DD`. The library sorts by this date.
 - `callback: true` marks a Callback issue. Only then does the reader offer **Set as splash**.
-- `last_call: true` marks a Last Call, the annual best-of. The built HTML contains `var lastCall = true;`, and the sidecar contains `"lastCall": true`. If `edition` is `annual` and `last_call` is omitted, the kit marks the issue as a Last Call. A Last Call is not a Callback, so it cannot set the splash unless `callback` is also true.
+- `last_call: true` marks a Last Call, the annual best-of. If `edition` is `annual` and `last_call` is omitted, the kit marks the issue as a Last Call. A Last Call is not a Callback, so it cannot set the splash unless `callback` is also true.
+- `blind_pick` is the Blind Pick photo. Use the photo number, such as `04`, or the full photo ID. It is required on a Callback or Last Call issue that ends with a Blind Pick. The kit refuses `blind_pick` on any other issue.
 - `title: Hotline` is the magazine masthead. It is not the library title.
+
+## Issue markers
+
+The builder writes these markers. The app reads them from the HTML, and from the sidecar when the HTML marker is missing.
+
+| Marker | When it applies | HTML | Sidecar |
+| --- | --- | --- | --- |
+| Callback | Saturday Callback issue. Ed picks 4 photos. Only this issue can set the splash. | `var callback = true;` | `"callback": true` |
+| Last Call | Annual best-of, published after each Dec 26. Repeats of earlier photos do not count again in the taste profile. | `var lastCall = true;` | `"lastCall": true` |
+| Blind Pick | Callback and Last Call issues that end with the curator bot's Blind Pick photo. | `var blindPick = "<photoId>";` | `"blindPick": "<photoId>"` |
+
+A weekday issue leaves `callback` and `lastCall` false and omits `blindPick`. Do not put a Blind Pick marker on a weekday issue.
 
 A commented example of the other kit options is `kit/examples/issue.example.yaml`. Photo paths in the config are relative to the `--photos` folder.
 

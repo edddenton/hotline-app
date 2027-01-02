@@ -71,6 +71,11 @@ class TagStore {
         details: _doubles(map['details']),
         models: _doubles(map['models']),
         combos: const [],
+        blindPicks: map['blindPicks'] is Map
+            ? (map['blindPicks'] as Map).map(
+                (key, value) => MapEntry(key.toString(), value as Object),
+              )
+            : const {},
       );
     } catch (_) {
       return null;

@@ -75,7 +75,14 @@ class _SettingsPageState extends State<SettingsPage> {
     }
     final rows = taste.tags.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    return rows.take(5).map((row) => '${row.key} ${row.value.toStringAsFixed(1)}').join(' · ');
+    final tags = rows.take(5).map((row) => '${row.key} ${row.value.toStringAsFixed(1)}').join(' · ');
+    final picks = taste.blindPicks;
+    final count = picks['count'];
+    final average = picks['average'];
+    if (count is num && count > 0 && average is num) {
+      return '$tags\nBlind Pick average: ${average.toStringAsFixed(1)} from $count picks';
+    }
+    return tags;
   }
 
   Future<void> _rebuildTaste() async {
