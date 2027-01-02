@@ -118,9 +118,9 @@ void main() {
     );
 
     expect(find.text('Copy diagnostics'), findsOneWidget);
-    expect(find.text('v1.1.1 (build 30)'), findsOneWidget);
+    expect(find.text('v1.1.2 (build 31)'), findsOneWidget);
 
-    await tester.longPress(find.text('v1.1.1 (build 30)'));
+    await tester.longPress(find.text('v1.1.2 (build 31)'));
     await tester.pumpAndSettle();
     expect(find.text('Diagnostics'), findsOneWidget);
     expect(find.textContaining('MEGA API diagnostics'), findsOneWidget);

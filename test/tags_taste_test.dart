@@ -82,6 +82,53 @@ void main() {
     expect(profile.tags['pose']!, greaterThan(0));
   });
 
+  test('an unlike clears older positive tags and keeps negative tags', () {
+    final liked = LikesFile(
+      issue: 'Issue',
+      year: '2027',
+      shown: const ['Studio/Model/Set/01'],
+      likes: {
+        'Studio/Model/Set/01': PhotoLike(
+          liked: true,
+          ts: 10,
+          tags: {'pose': const TagChoice(on: true, ts: 11)},
+          negatives: {'bad-lighting': const TagChoice(on: true, ts: 12)},
+        ),
+      },
+    );
+    final unliked = LikesFile(
+      issue: 'Issue',
+      year: '2027',
+      shown: const ['Studio/Model/Set/01'],
+      likes: {
+        'Studio/Model/Set/01': const PhotoLike(liked: false, ts: 20),
+      },
+    );
+    final photo = mergeLikes(liked, unliked).likes['Studio/Model/Set/01']!;
+    expect(photo.liked, isFalse);
+    expect(photo.tags['pose']!.on, isFalse);
+    expect(photo.negatives['bad-lighting']!.on, isTrue);
+  });
+
+  test('positive tags without a like are treated as liked', () {
+    final file = LikesFile.fromJson({
+      'issue': 'Issue',
+      'year': '2027',
+      'shown': ['Studio/Model/Set/01'],
+      'likes': {
+        'Studio/Model/Set/01': {
+          'liked': false,
+          'ts': 10,
+          'tags': {
+            'pose': {'on': true, 'ts': 11},
+          },
+        },
+      },
+    });
+    expect(file.likes['Studio/Model/Set/01']!.liked, isTrue);
+    expect(file.likes['Studio/Model/Set/01']!.tags['pose']!.on, isTrue);
+  });
+
   test('default catalog marks lighting as quality', () {
     final lighting = defaultTagCatalog.tags.firstWhere((tag) => tag.id == 'bad-lighting');
     expect(lighting.kind, 'quality');

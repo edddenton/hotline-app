@@ -137,6 +137,7 @@ class LikesController {
     required int ts,
   }) async {
     final previous = current.likes[photoId] ?? PhotoLike(liked: false, ts: ts);
+    final positive = tags.values.any((tag) => tag.on);
     final next = LikesFile(
       issue: current.issue,
       year: current.year,
@@ -144,7 +145,12 @@ class LikesController {
       callback: current.callback,
       likes: {
         ...current.likes,
-        photoId: previous.copyWith(tags: tags, negatives: negatives),
+        photoId: previous.copyWith(
+          liked: previous.liked || positive,
+          ts: positive && !previous.liked ? ts : previous.ts,
+          tags: tags,
+          negatives: negatives,
+        ),
       },
     );
     await _writeLocal(next);
@@ -158,12 +164,24 @@ class LikesController {
     return next;
   }
 
+  Map<String, TagChoice> _cleared(Map<String, TagChoice>? tags, int ts) {
+    if (tags == null) {
+      return const {};
+    }
+    return tags.map(
+      (id, choice) => MapEntry(
+        id,
+        TagChoice(on: false, ts: ts, details: _cleared(choice.details, ts)),
+      ),
+    );
+  }
+
   PhotoLike _likedPhoto(PhotoLike? previous, {required bool liked, required int ts}) {
     final keptNegatives = previous?.negatives ?? const <String, TagChoice>{};
     return PhotoLike(
       liked: liked,
       ts: ts,
-      tags: liked ? (previous?.tags ?? const {}) : const {},
+      tags: liked ? (previous?.tags ?? const {}) : _cleared(previous?.tags, ts),
       negatives: keptNegatives,
     );
   }

@@ -172,7 +172,7 @@ class _SettingsPreview extends StatelessWidget {
               child: const Text('Rebuild taste profile'),
             ),
             const SizedBox(height: 24),
-            const Text('v1.1.1 (build 30)'),
+            const Text('v1.1.2 (build 31)'),
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: () {},
