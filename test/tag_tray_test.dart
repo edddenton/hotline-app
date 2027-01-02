@@ -27,7 +27,7 @@ void main() {
       '--headless=new',
       '--disable-gpu',
       '--no-sandbox',
-      '--window-size=1280,800',
+      '--window-size=390,844',
       '--user-data-dir=${directory.path}/chrome-profile',
       '--allow-file-access-from-files',
       '--virtual-time-budget=5000',
@@ -49,6 +49,10 @@ void main() {
     expect(report['swipePhoto'], _ids[1], reason: report.toString());
     expect(report['autoLiked'], isTrue, reason: report.toString());
     expect(report['trayCount'], 1, reason: report.toString());
+    expect(report['poseFilled'], isTrue, reason: report.toString());
+    expect(report['chipsWrap'], isTrue, reason: report.toString());
+    expect(report['hashButton'], isTrue, reason: report.toString());
+    expect(report['arrowsCentered'], isTrue, reason: report.toString());
   }, timeout: const Timeout(Duration(minutes: 2)));
 }
 
@@ -76,12 +80,16 @@ String _fixtureHtml() {
   <style>
     #hl-lightbox { position: fixed; inset: 0; z-index: 2147483000; display: flex; }
     #hl-lightbox.lb-closed { display: none; }
+    #hl-lightbox button { background: rgba(20,12,36,.85); color: #fff; }
+    #hl-lightbox .lb-prev { position: absolute; top: auto; bottom: 12px; }
+    @media (max-width: 999px) { #hl-lightbox .lb-prev { top: auto; bottom: 12px; } }
   </style>
 </head>
 <body>
   <div class="frame"><img data-photo-id="${_ids[0]}" src="$_pixel" alt=""></div>
   <div class="frame"><img data-photo-id="${_ids[1]}" src="$_pixel" alt=""></div>
   <div id="hl-lightbox">
+    <button class="lb-prev" type="button">‹</button>
     <div class="lb-actions"></div>
     <img class="lb-image" src="$_pixel" data-photo-id="${_ids[0]}" alt="">
   </div>
@@ -164,6 +172,20 @@ String _fixtureHtml() {
                     swipePhoto: swipePhoto,
                     autoLiked: autoLiked,
                     trayCount: document.querySelectorAll("#hl-tag-tray").length,
+                    poseFilled: (function () {
+                      var pose = Array.prototype.find.call(document.querySelectorAll("#hl-tag-tray button"), function (node) { return node.textContent === "Face"; });
+                      return !!(pose && pose.classList.contains("on") && getComputedStyle(pose).backgroundColor === "rgb(104, 255, 169)");
+                    })(),
+                    chipsWrap: (function () {
+                      var row = document.querySelector("#hl-tag-tray .hl-tag-row");
+                      return !!(row && row.scrollWidth <= row.clientWidth + 1);
+                    })(),
+                    hashButton: (document.querySelector("#hl-lightbox .lb-tags") || {}).textContent.indexOf("#") === 0,
+                    arrowsCentered: (function () {
+                      var prev = document.querySelector("#hl-lightbox .lb-prev");
+                      var rect = prev.getBoundingClientRect();
+                      return Math.abs((rect.top + rect.height / 2) - (window.innerHeight / 2)) < 40;
+                    })(),
                     point: point
                   });
                   document.body.appendChild(result);

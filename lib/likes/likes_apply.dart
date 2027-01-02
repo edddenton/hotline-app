@@ -15,6 +15,7 @@ String likesApplyScript(LikesFile likes) {
   function apply() {
     if (window.hotlineApplyLikes) {
       window.hotlineApplyLikes(likes);
+      if (window.hotlineRefreshTagTray) window.hotlineRefreshTagTray();
       return true;
     }
     tries += 1;

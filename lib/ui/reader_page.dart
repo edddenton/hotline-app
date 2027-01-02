@@ -43,7 +43,7 @@ class ReaderPage extends StatefulWidget {
   State<ReaderPage> createState() => _ReaderPageState();
 }
 
-class _ReaderPageState extends State<ReaderPage> {
+class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   WebViewController? _androidController;
   WebviewController? _windowsController;
   StreamSubscription<dynamic>? _windowsMessages;
@@ -52,13 +52,46 @@ class _ReaderPageState extends State<ReaderPage> {
   bool _ready = false;
   bool _openingOriginal = false;
   LikesFile? _likes;
+  List<String> _shown = const [];
+  Timer? _likesRefresh;
 
   String get _issueUrl => Uri.file(widget.file.path).toString();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _likesRefresh = Timer.periodic(const Duration(seconds: 45), (_) {
+      unawaited(_refreshOpenLikes());
+    });
     _open();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshOpenLikes());
+    }
+  }
+
+  Future<void> _refreshOpenLikes() async {
+    if (!mounted || !widget.likes.client.isLoggedIn) {
+      return;
+    }
+    try {
+      final likes = await widget.likes.load(
+        year: widget.year,
+        issue: widget.issueName,
+        shown: _shown,
+      );
+      if (!mounted) {
+        return;
+      }
+      _likes = likes;
+      await _applyLikes(likes, shown: _shown);
+    } catch (error) {
+      debugPrint('Hotline likes refresh failed: $error');
+    }
   }
 
   Future<void> _open() async {
@@ -219,6 +252,7 @@ class _ReaderPageState extends State<ReaderPage> {
       }
     }
     if (type == 'ready') {
+      _shown = shown;
       final likes = await openIssueLikes(
         readLocal: () => widget.likes.readLocal(widget.year, widget.issueName),
         loadRemote: () async {
@@ -465,6 +499,8 @@ class _ReaderPageState extends State<ReaderPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _likesRefresh?.cancel();
     _windowsMessages?.cancel();
     _windowsUrls?.cancel();
     _windowsController?.dispose();

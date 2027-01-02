@@ -2,8 +2,8 @@
 const hotlineTagTrayScript = r'''
 
 (function () {
-  if (window.__hotlineTagTray === 3) return;
-  window.__hotlineTagTray = 3;
+  if (window.__hotlineTagTray === 4) return;
+  window.__hotlineTagTray = 4;
 
   var tray = null;
   var mode = "positive";
@@ -26,8 +26,28 @@ const hotlineTagTrayScript = r'''
     return likes()[id] || {liked: false, ts: 0, tags: {}, negatives: {}};
   }
   function likedNow(id) {
-    if (window.hotlinePhotoLiked) return !!window.hotlinePhotoLiked(id);
-    return !!entry(id).liked;
+    if (entry(id).liked) return true;
+    if (window.hotlinePhotoLiked && window.hotlinePhotoLiked(id)) return true;
+    return selectedIds(id).length > 0 && positiveSelected(id);
+  }
+  function positiveSelected(id) {
+    var tags = entry(id).tags || {};
+    return Object.keys(tags).some(function (key) { return tags[key] && tags[key].on; });
+  }
+  function selectedIds(id) {
+    var item = entry(id);
+    var ids = [];
+    function walk(map, prefix) {
+      Object.keys(map || {}).forEach(function (key) {
+        var choice = map[key];
+        if (!choice || choice.on === false) return;
+        ids.push(prefix + key);
+        walk(choice.details, prefix + key + "/");
+      });
+    }
+    walk(item.tags, "");
+    walk(item.negatives, "");
+    return ids;
   }
   function shownIds() {
     var node = document.getElementById("hotline-shown");
@@ -73,7 +93,7 @@ const hotlineTagTrayScript = r'''
     event.stopPropagation();
   }
   function hideTray(reason) {
-    if (open) note("hide", {reason: reason || "hide", id: photoId(), liked: likedNow(photoId())});
+    if (open) note("hide", {reason: reason || "hide", id: photoId(), liked: likedNow(photoId()), chips: selectedIds(photoId()).join(",")});
     open = false;
     expanded = null;
     if (tray) tray.classList.remove("open");
@@ -81,7 +101,7 @@ const hotlineTagTrayScript = r'''
   }
   function ensureTray() {
     document.querySelectorAll("#hl-tag-tray").forEach(function (node) {
-      if (node.getAttribute("data-hotline-tray") !== "3") node.remove();
+      if (node.getAttribute("data-hotline-tray") !== "4") node.remove();
     });
     var box = document.getElementById("hl-lightbox") || document.body;
     if (tray && tray.isConnected && tray.parentElement === box) {
@@ -91,7 +111,7 @@ const hotlineTagTrayScript = r'''
     if (tray && tray.isConnected) tray.remove();
     tray = document.createElement("div");
     tray.id = "hl-tag-tray";
-    tray.setAttribute("data-hotline-tray", "3");
+    tray.setAttribute("data-hotline-tray", "4");
     tray.innerHTML = '<div class="hl-tag-row"></div><div class="hl-tag-details"></div><div class="hl-tag-explain" hidden></div>';
     tray.addEventListener("pointerdown", stop);
     tray.addEventListener("pointerup", stop);
@@ -122,16 +142,19 @@ const hotlineTagTrayScript = r'''
       "#hl-tag-tray{position:fixed;left:0;right:0;bottom:0;z-index:2147483646;padding:8px 10px calc(10px + var(--hl-safe-bottom, 0px));",
       "background:linear-gradient(transparent, rgba(6,5,10,.92) 28%);transform:translateY(110%);transition:transform .22s ease;pointer-events:none;}",
       "#hl-tag-tray.open{transform:translateY(0);pointer-events:auto;}",
-      "#hl-tag-tray .hl-tag-row,#hl-tag-tray .hl-tag-details{display:flex;gap:8px;overflow-x:auto;padding:4px 2px;}",
-      "#hl-lightbox #hl-tag-tray button,#hl-tag-tray button{flex:0 0 auto;border-radius:999px !important;border:1px solid rgba(239,233,246,.55);background:transparent;color:#EFE9F6;",
+      "#hl-tag-tray,#hl-tag-tray *{touch-action:manipulation;}",
+      "#hl-tag-tray .hl-tag-row,#hl-tag-tray .hl-tag-details{display:flex;flex-wrap:wrap;gap:8px;overflow:visible;padding:4px 2px;}",
+      "#hl-lightbox #hl-tag-tray button,#hl-tag-tray button{flex:0 0 auto;border-radius:999px !important;border:1px solid #68FFA9;background:transparent;color:#EFE9F6;",
       "min-height:36px !important;height:auto !important;width:auto !important;max-width:none !important;padding:0 12px !important;font:400 13px/1 'Outfit',sans-serif;}",
-      "#hl-tag-tray button.on{background:#F96EA2;border-color:#F96EA2;color:#1a0b14;}",
-      "#hl-tag-tray button.neg{border-color:rgba(255,120,120,.7);color:#ffd0d0;}",
-      "#hl-tag-tray button.neg.on{background:#8a3038;border-color:#8a3038;color:#fff;}",
-      "#hl-tag-tray button.muted{opacity:.7;}",
+      "#hl-lightbox #hl-tag-tray button.on,#hl-tag-tray button.on{background:#68FFA9 !important;border-color:#68FFA9 !important;color:#111 !important;}",
+      "#hl-lightbox #hl-tag-tray button.neg,#hl-tag-tray button.neg{border-color:#FF6D35 !important;color:#FF6D35 !important;background:transparent;}",
+      "#hl-lightbox #hl-tag-tray button.neg.on,#hl-tag-tray button.neg.on{background:#FF6D35 !important;border-color:#FF6D35 !important;color:#111 !important;}",
+      "#hl-tag-tray button.muted{opacity:.7;border-color:rgba(239,233,246,.55) !important;color:#EFE9F6 !important;}",
       "#hl-tag-tray .hl-tag-explain{color:#EFE9F6;font:400 12px/1.35 'Outfit',sans-serif;padding:4px 6px 2px;}",
-      "#hl-lightbox .lb-tags{width:auto !important;min-width:52px !important;max-width:none !important;height:40px !important;padding:0 10px !important;border-radius:999px !important;font:400 12px/1 'JetBrains Mono',monospace !important;}",
+      "#hl-lightbox .lb-tags{width:40px !important;min-width:40px !important;max-width:40px !important;height:40px !important;padding:0 !important;border-radius:50% !important;font:600 20px/1 'JetBrains Mono',monospace !important;}",
       "#hl-lightbox .lb-tags.on{background:#F96EA2;border-color:#F96EA2;color:#1a0b14;}",
+      "#hl-lightbox .lb-tags .lb-tags-count{font:600 10px/1 'JetBrains Mono',monospace;margin-left:1px;}",
+      "@media (max-width:999px){ #hl-lightbox .lb-prev,#hl-lightbox .lb-next{top:50% !important;bottom:auto !important;transform:translateY(-50%) !important;}}",
       "#hl-lightbox .lb-heart[aria-pressed='true'],.hl-heart[aria-pressed='true']{color:#F96EA2 !important;}"
     ].join("");
     return tray;
@@ -193,13 +216,17 @@ const hotlineTagTrayScript = r'''
     render();
     ensureTray().classList.add("open");
     tray.inert = false;
-    note("open", {reason: reason || "tags", mode: mode, id: photoId(), liked: likedNow(photoId()), chips: tray.querySelectorAll("button").length});
+    note("open", {reason: reason || "tags", mode: mode, id: photoId(), liked: likedNow(photoId()), chips: selectedIds(photoId()).join(",")});
   }
   function toggleTray() {
     if (!lightboxOpen()) return;
     if (open) hideTray("tags");
     else openTray(likedNow(photoId()) ? "positive" : "negative", "tags");
   }
+  window.hotlineRefreshTagTray = function () {
+    if (open) render();
+    else paintButton();
+  };
   window.hotlineApplyTagCatalog = function (next) {
     window.hotlineTagCatalog = next || defaults;
     if (open) render();
@@ -213,7 +240,7 @@ const hotlineTagTrayScript = r'''
   }
   function save(id, tags, negatives, liked) {
     remember(id, {tags: tags, negatives: negatives, liked: liked, ts: Date.now()});
-    note("save", {id: id, liked: liked});
+    note("save", {id: id, liked: liked, chips: selectedIds(id).join(",")});
     post({type: "tags", id: id, tags: tags, negatives: negatives, liked: liked, ts: Date.now(), shown: shownIds()});
     if (open) render();
     else paintButton();
@@ -271,7 +298,7 @@ const hotlineTagTrayScript = r'''
     if (!button) return;
     var id = photoId();
     var count = id ? countOf(id) : 0;
-    button.textContent = count ? ("Tags " + count) : "Tags";
+    button.innerHTML = "#<span class=\"lb-tags-count\">" + (count ? String(count) : "") + "</span>";
     button.classList.toggle("on", count > 0);
     button.setAttribute("aria-pressed", open ? "true" : "false");
   }
