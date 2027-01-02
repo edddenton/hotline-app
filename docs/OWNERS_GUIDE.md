@@ -77,9 +77,9 @@ Likes live on MEGA at:
 
 `/Hotline/likes/<year>/<issue file name>.likes.json`
 
-If two devices like photos in the same issue, the app merges the files. For each photo, the newer like or unlike wins. Older duplicate copies are moved to the MEGA Rubbish Bin.
+If two devices like photos in the same issue, the app merges the files. For each photo, the newer like or unlike wins. Each tag keeps its own newer choice, so a Pose picked on the phone and a Feet picked on the PC can both stay. Older duplicate copies are moved to the MEGA Rubbish Bin.
 
-Do not edit likes files by hand. Bots that curate issues may read them, but must not change them. See [PUBLISHING_GUIDE.md](PUBLISHING_GUIDE.md).
+Do not edit likes files by hand. Bots that curate issues may read them, but must not change them. The full rules are in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
 
 ## Tags
 
@@ -98,6 +98,8 @@ On a PC, `T` opens or closes the tray while a photo is enlarged.
 Tag names and the longer explanations live in `/Hotline/app/tags.json` on MEGA. If that file is missing, the app uses its built-in list. You can upload an edited `tags.json` to change a label or an explainer without updating the app. Keep each `id` the same, or old tags will no longer match.
 
 Settings has **Your taste**, a short read-only summary, and **Rebuild taste profile**. The app also rebuilds that profile after startup sync. The profile is written to `/Hotline/app/taste-profile.json` and `taste-profile.md`. Do not edit those files.
+
+How likes, tags, and the taste profile work, including what each tag means, is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
 
 ## Splash
 

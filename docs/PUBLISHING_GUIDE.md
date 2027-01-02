@@ -161,7 +161,7 @@ Do the same for the cover and the sidecar. Then list the folder again and confir
 
 Replacing a file means moving the old one to the Rubbish Bin first. Never upload a second copy beside the old one. Duplicate names make the app guess, and likes or settings cleanup then has extra work to do.
 
-The app itself writes only likes files and `settings.json`. It does not upload issues.
+The app itself writes likes files, `settings.json`, and the derived taste profile. It does not upload issues, and it does not write `tags.json`.
 
 ## Likes files
 
@@ -173,7 +173,7 @@ The app writes likes to:
 
 `/Hotline/likes/2027/Paisley - Morning Photo Shoot.likes.json`
 
-The file looks like:
+A 1.0 file looks like:
 
 ```json
 {
@@ -194,18 +194,20 @@ The file looks like:
 - `liked` is true or false.
 - `ts` is the time of that choice, in milliseconds.
 
-When two copies disagree, the shown lists are combined and the newer `ts` wins for each photo.
+A 1.1 file can also contain `callback`, and each likes entry can contain `tags` and `negatives`. The full schema is in [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
+
+When two copies disagree, the shown lists are combined and the newer like `ts` wins for each photo. Each tag keeps its own newer timestamp.
 
 ### Reading likes for curation
 
-A bot or helper may read likes to learn what the owner liked. That taste profile is read-only.
+A bot or helper may read likes to learn what the owner liked. Likes, tags, and the taste profile are read-only. The full reading guide is [LIKES_TAGS_AND_TASTE.md](LIKES_TAGS_AND_TASTE.md).
 
-- Download and read the `.likes.json` files.
+- Prefer `/Hotline/app/taste-profile.json` and `taste-profile.md` when they exist. They are rebuilt by the app from likes and tags.
+- If the profile is missing, download and read the `.likes.json` files.
 - Treat `liked: true` as a like, and `liked: false` as an unlike.
 - A 1.1 likes entry may also contain `tags` and `negatives`. Each choice has `on` and `ts`, and may have `details`.
-- Prefer `/Hotline/app/taste-profile.json` and `taste-profile.md` when they exist. They are rebuilt by the app from likes and tags.
 - Tag meanings live in `/Hotline/app/tags.json`, or in the app defaults if that file is missing.
-- Use `shown` to see which photos were in the issue.
+- Use `shown` to see which photos were in the issue. An unliked photo in `shown` is a weak signal, not a tagged dislike.
 - Newly built issues include the tag tray. The app also adds the tray to older issues when they are opened in Hotline 1.1.
 - Never edit, replace, merge, or delete a likes file.
 - Never upload a likes file.
